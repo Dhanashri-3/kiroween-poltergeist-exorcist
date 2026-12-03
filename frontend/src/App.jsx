@@ -9,6 +9,7 @@ import { useLiveRefresh } from './specterops/hooks/useLiveRefresh.js';
 import { useHistoryWatermark } from './specterops/hooks/useHistoryWatermark.js';
 import { buildLogLines } from './specterops/state/agentLog.js';
 import { deriveLiveEffects } from './specterops/state/liveEffects.js';
+import { deriveBattleScene } from './specterops/state/battleScene.js';
 import { createSoundEngine } from './specterops/soundEngine.js';
 import { useSoundCues } from './specterops/hooks/useSoundCues.js';
 
@@ -93,6 +94,10 @@ export default function App() {
     () => deriveLiveEffects({ events: state.events, watermark, incidents }),
     [state.events, watermark, incidents],
   );
+  const scene = useMemo(
+    () => deriveBattleScene({ events: state.events, watermark, incidents }),
+    [state.events, watermark, incidents],
+  );
   const logLines = useMemo(
     () => buildLogLines({ events: state.events, notes, watermark, outcomeFor: (id) => selectIncidentOutcome(state, id) }),
     [state, notes, watermark],
@@ -162,6 +167,7 @@ export default function App() {
       incidents={incidents}
       strike={strike}
       heal={heal}
+      scene={scene}
       animateChanges={watermark !== null}
       logLines={logLines}
       summon={{ onSummon, busy: guarded.busy, notice: summonFeedback.notice, error: summonFeedback.error }}

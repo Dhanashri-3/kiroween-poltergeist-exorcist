@@ -6,6 +6,7 @@ import './styles/stage.css';
 import './styles/mesh.css';
 import './styles/effects.css';
 import './styles/log.css';
+import './styles/battle.css';
 import { useReducedMotion } from './hooks/useReducedMotion.js';
 import { useScrollProgress } from './hooks/useScrollProgress.js';
 import { usePointerParallax } from './hooks/usePointerParallax.js';
@@ -15,6 +16,8 @@ import FloatingNav from './components/FloatingNav.jsx';
 import HauntedStage from './components/HauntedStage.jsx';
 import DefenseMesh from './components/DefenseMesh.jsx';
 import AgentLogPill from './components/AgentLogPill.jsx';
+import BattleOverlay from './components/BattleOverlay.jsx';
+import { useBattleDisplay } from './hooks/useBattleDisplay.js';
 
 /** The hand catches the skull once less than this share of the hero is visible. */
 export const CATCH_THRESHOLD = 0.75;
@@ -30,6 +33,7 @@ export const CATCH_THRESHOLD = 0.75;
  *   connectionStatus  genuine SSE status for the nav chip (omit to hide the chip)
  *   health, incidents Defense Mesh data (see state/meshView.js)
  *   strike, heal      live effects (see state/liveEffects.js)
+ *   scene             battle scene from state/battleScene.js deriveBattleScene() (ghost, holy light, warnings)
  *   animateChanges    true once live Events flow (history renders in steady state)
  *   logLines          from state/agentLog.js buildLogLines()
  *   summon            { onSummon, busy, disabled, notice, error } for SummonControl
@@ -43,6 +47,7 @@ export default function SpecterOpsShell({
   incidents = [],
   strike = null,
   heal = null,
+  scene = null,
   animateChanges = false,
   logLines = [],
   summon = {},
@@ -56,6 +61,7 @@ export default function SpecterOpsShell({
   useScrollProgress({ targetRef: rootRef }); // wordmark fade only
   usePointerParallax({ targetRef: rootRef }); // moon and wordmark drift
   const heroVisible = useVisibility(stageRef, CATCH_THRESHOLD);
+  const battle = useBattleDisplay(scene, reducedMotion);
 
   const nav = (
     <FloatingNav theme={theme} onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
@@ -67,10 +73,11 @@ export default function SpecterOpsShell({
       data-testid="specterops-shell">
       <SkipLink />
       <HauntedStage ref={stageRef} nav={nav} caught={heroVisible === false} />
-      <DefenseMesh health={health} incidents={incidents} strike={strike} heal={heal} animateChanges={animateChanges} />
+      <DefenseMesh health={health} incidents={incidents} strike={strike} heal={heal} scene={battle} animateChanges={animateChanges} />
       <div id="so-dashboard" className="so-dashboard-frame" tabIndex={-1}>
         {children}
       </div>
+      <BattleOverlay scene={battle} rootRef={rootRef} reducedMotion={reducedMotion} />
       <AgentLogPill lines={logLines} />
     </div>
   );

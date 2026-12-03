@@ -1,15 +1,18 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { CrackOverlay, Glitch, HealPulse, SlashFlash } from './effects.jsx';
+import { BATTLE_LABELS } from '../state/battleScene.js';
 
 /**
  * One Defense Mesh card. `view` is one entry of deriveMeshView().cards; nothing here computes a status.
  *   slash          true while a live plasma strike hits this card
  *   heal           true while a live verified-recovery pulse plays (ignored unless view.verified)
+ *   battle         { kind, emphasized } from battleForCard(): a static label and outline for the cinematic scene.
+ *                  It is the whole effect under reduced motion. null = nothing to show.
  *   animateChanges when true, damage that appears from now on draws its cracks; damage already present
  *                  when this becomes true (history) renders in steady state
  */
-const MeshCard = forwardRef(function MeshCard({ view, slash = false, heal = false, animateChanges = false, mirror = false }, ref) {
+const MeshCard = forwardRef(function MeshCard({ view, slash = false, heal = false, animateChanges = false, mirror = false, battle = null }, ref) {
   const [drawToken, setDrawToken] = useState(0);
   const wasDamaged = useRef(view.damaged);
   useEffect(() => {
@@ -23,7 +26,8 @@ const MeshCard = forwardRef(function MeshCard({ view, slash = false, heal = fals
   const struck = view.damaged && drawToken > 0 ? ` so-card--struck-${drawToken % 2 ? 'a' : 'b'}` : '';
   return (
     <article ref={ref} className={`so-card so-card--${view.badge.tone}${view.damaged ? ' so-card--damaged' : ''}${struck}`}
-      aria-labelledby={headingId} data-testid="so-card" data-key={view.key} data-health={h.state}>
+      aria-labelledby={headingId} data-testid="so-card" data-key={view.key} data-health={h.state}
+      data-battle={battle ? battle.kind : undefined} data-detected={battle && battle.emphasized ? 'true' : undefined}>
       <div className="so-card__sheen" aria-hidden="true" />
       <div className="so-card__body">
         <div className="so-card__top">
@@ -37,6 +41,12 @@ const MeshCard = forwardRef(function MeshCard({ view, slash = false, heal = fals
           <span className="so-dot" aria-hidden="true" />
           <Glitch active={view.badge.tone === 'breached'}>{view.badge.text}</Glitch>
         </p>
+        {battle ? (
+          <p className="so-card__battle" data-testid="so-card-battle" data-kind={battle.kind}>
+            <span className="so-card__battle-mark" aria-hidden="true" />
+            {BATTLE_LABELS[battle.kind]}
+          </p>
+        ) : null}
         <dl className="so-card__facts">
           <div><dt>Check</dt><dd><code>{view.key}</code></dd></div>
           <div>

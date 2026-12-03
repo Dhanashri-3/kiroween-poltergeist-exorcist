@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import graveyardUrl from '../../assets/specterops/graveyard-keyed.webp';
 import { deriveMeshView } from '../state/meshView.js';
+import { battleForCard } from '../state/battleScene.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import MeshCard from './MeshCard.jsx';
 import AppLevelIncidents from './AppLevelIncidents.jsx';
@@ -63,9 +64,10 @@ function measure(inner, lane, card) {
  * Props (all genuine data, supplied by the caller):
  *   health, incidents   see deriveMeshView
  *   strike, heal        see deriveLiveEffects. null = no effect. The reaper exists only while strike is set.
+ *   scene               battle scene for the cinematic labels and outlines (see battleScene.js), or null
  *   animateChanges      true once live Events are flowing; damage already present renders in steady state
  */
-export default function DefenseMesh({ health = null, incidents = [], strike = null, heal = null, animateChanges = false }) {
+export default function DefenseMesh({ health = null, incidents = [], strike = null, heal = null, animateChanges = false, scene = null }) {
   const reducedMotion = useReducedMotion();
   const view = useMemo(() => deriveMeshView({ health, incidents }), [health, incidents]);
   const innerRef = useRef(null);
@@ -118,7 +120,7 @@ export default function DefenseMesh({ health = null, incidents = [], strike = nu
           <div className="so-mesh__grid">
             {view.cards.map((card, index) => (
               <MeshCard key={card.key} view={card} mirror={index % 2 === 1} animateChanges={animateChanges}
-                slash={firing && target === card.key} heal={healKey === card.key}
+                battle={battleForCard(scene, card.key)} slash={firing && target === card.key} heal={healKey === card.key}
                 ref={(el) => { cardRefs.current[card.key] = el; }} />
             ))}
           </div>
