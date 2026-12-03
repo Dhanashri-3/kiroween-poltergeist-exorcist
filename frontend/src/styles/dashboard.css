@@ -54,6 +54,31 @@ dl.kv dd { margin: 0; word-break: break-word; }
 .health-list, .incident-list, .timeline { max-height: 22rem; overflow: auto; }
 .timeline li { border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding: 0.25rem 0; }
 .timeline .row-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+
+/* Plain-English timeline rows: who, when, what happened; raw values in collapsed Technical details. */
+.timeline { max-height: 28rem; }
+.timeline li.tl-row { border-left: 3px solid var(--muted); border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding: 0.45rem 0.6rem; margin: 0 0 0.35rem; }
+.timeline li.tl-row--poltergeist { border-left-color: var(--purple); }
+.timeline li.tl-row--exorcist { border-left-color: var(--cyan); }
+.tl-row__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; font-size: 0.75rem; }
+.tl-row__actor { text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.tl-row--poltergeist .tl-row__actor { color: #d8b4fe; }
+.tl-row--exorcist .tl-row__actor { color: var(--cyan); }
+.tl-row__time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-row__title { margin: 0.15rem 0 0; font-weight: 600; }
+.tl-row__detail { margin: 0.1rem 0 0; line-height: 1.4; color: rgba(243, 232, 255, 0.85); }
+
+/* Incidents list rows. */
+.incident-list li.il-row { border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding: 0.45rem 0; }
+.il-row__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.il-row__head button { text-align: left; }
+.il-row__meta { margin: 0.2rem 0 0; font-size: 0.8rem; }
+
+/* Component health and chaos controls rows. */
+.health-list li.health-row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.3rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.scenario-list li { padding: 0.3rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.controls-help { margin: 0.5rem 0 0; font-size: 0.85rem; line-height: 1.4; }
+[data-testid="control-feedback"] p { margin: 0.25rem 0; }
 .incident-list button, .controls button { background: #1f1238; color: var(--ink); border: 1px solid var(--panel-border); border-radius: 8px; padding: 0.3rem 0.75rem; cursor: pointer; }
 .incident-list button[aria-current="true"] { border-color: var(--cyan); }
 .controls button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -67,6 +92,26 @@ dl.kv dd { margin: 0; word-break: break-word; }
 .dashboard h4 { margin: 0.5rem 0 0.25rem; font-size: 0.9rem; color: #d8b4fe; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
+/* Incident details: plain-English summary first, raw values in collapsed "Technical details". */
+.incident p { margin: 0.25rem 0; line-height: 1.45; }
+.incident h3 { margin-top: 1rem; }
+.incident .outcome h3 { margin: 0 0 0.25rem; font-size: 1.05rem; color: var(--ink); }
+.incident__facts { margin: 0.5rem 0 0.25rem; }
+.incident a { color: var(--cyan); }
+.incident a:hover, .incident a:focus-visible { color: var(--ink); }
+.result { font-size: 0.95rem; }
+.result--pass strong { color: var(--green); }
+.result--fail strong { color: var(--red); }
+.result--unknown strong { color: var(--amber); }
+.checks li { padding: 0.1rem 0; }
+.tech { margin: 0.35rem 0; font-size: 0.85rem; }
+.tech > summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.tech > summary:hover, .tech > summary:focus-visible { color: var(--ink); }
+.tech__body { margin-top: 0.35rem; padding: 0.5rem 0.75rem; border: 1px dashed var(--panel-border); border-radius: 8px; background: rgba(255, 255, 255, 0.02); overflow-x: auto; }
+.tech__body .panel { background: transparent; border: 0; padding: 0; }
+
 @media (max-width: 760px) {
   .dashboard__grid { grid-template-columns: minmax(0, 1fr); }
+  .incident dl.kv { grid-template-columns: minmax(0, 1fr); }
+  .incident dl.kv dd { margin-bottom: 0.35rem; }
 }

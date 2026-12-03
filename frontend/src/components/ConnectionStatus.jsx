@@ -1,10 +1,10 @@
 import './common.jsx';
 
 const LABELS = {
-  connected: 'Connected',
-  connecting: 'Connecting',
-  disconnected: 'Disconnected (reconnecting)',
-  closed: 'Closed',
+  connected: 'Live updates on',
+  connecting: 'Connecting to live updates',
+  disconnected: 'Live updates interrupted, reconnecting',
+  closed: 'Live updates stopped',
 };
 
 export default function ConnectionStatus({ status, error, lastSeq }) {
@@ -12,9 +12,9 @@ export default function ConnectionStatus({ status, error, lastSeq }) {
   return (
     <div data-testid="connection">
       <div role="status" aria-live="polite" data-testid="connection-status" data-status={known}
-        className={`connection connection--${known}`}>
-        Event stream: <strong>{LABELS[known]}</strong>
-        {typeof lastSeq === 'number' ? <span className="muted"> (last seq {lastSeq})</span> : null}
+        className={`connection connection--${known}`}
+        title={typeof lastSeq === 'number' ? `Event stream: ${known}, last seq ${lastSeq}` : `Event stream: ${known}`}>
+        <strong>{LABELS[known]}</strong>
       </div>
       {error ? <div role="alert" className="alert" data-testid="connection-error">{error}</div> : null}
     </div>
