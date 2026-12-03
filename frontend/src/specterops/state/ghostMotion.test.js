@@ -1,18 +1,37 @@
 import { describe, it, expect } from 'vitest';
 import {
-  mulberry32, flightBounds, pickWanderPoint, planSegment, samplePosition, orbitPoint, rectIsVisible, easeInOutCubic, avoidRects,
+  mulberry32, ghostSize, flightBounds, pickWanderPoint, entryPoint, enterTarget, legDuration, rectIsVisible,
+  strikePoint, perchPoint, windupPoint, hoverOffset, impactShake, nextPhase, legPosition, easeInOutCubic,
+  ROAM_LEGS_BEFORE_ATTACK,
 } from './ghostMotion.js';
 
-const bounds = flightBounds(1280, 720);
+const bounds = flightBounds(1280, 720, 100, 90);
+const card = { left: 640, top: 300, width: 560, height: 240, right: 1200, bottom: 540 };
 
-describe('ghost motion helpers', () => {
+describe('ghost flight helpers', () => {
   it('is deterministic for a seed', () => {
     const a = mulberry32(42);
     const b = mulberry32(42);
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
   });
 
-  it('keeps wander points inside the bounds and away from the current position', () => {
+  it('scales the ghost with the viewport between 64px and 108px', () => {
+    expect(ghostSize(360)).toBe(64);
+    expect(ghostSize(768)).toBe(65);
+    expect(ghostSize(1280)).toBe(108);
+    expect(ghostSize(1920)).toBe(108);
+  });
+
+  it('keeps flight bounds inside the viewport and below the navigation', () => {
+    expect(bounds.minY).toBeGreaterThan(90);
+    expect(bounds.maxX).toBeLessThan(1280);
+    expect(bounds.maxY).toBeLessThan(720);
+    const tiny = flightBounds(100, 100, 108, 0);
+    expect(tiny.maxX).toBeGreaterThan(tiny.minX);
+    expect(tiny.maxY).toBeGreaterThan(tiny.minY);
+  });
+
+  it('keeps wander points inside the bounds', () => {
     const rng = mulberry32(7);
     let from = { x: 600, y: 300 };
     for (let i = 0; i < 50; i += 1) {
@@ -25,74 +44,94 @@ describe('ghost motion helpers', () => {
     }
   });
 
-  it('eases from 0 to 1', () => {
-    expect(easeInOutCubic(0)).toBe(0);
-    expect(easeInOutCubic(1)).toBe(1);
-    expect(easeInOutCubic(0.5)).toBeCloseTo(0.5);
-  });
-
-  it('plans wander, wander, approach, orbit when a target is visible, and only wanders without one', () => {
-    const rect = { left: 400, top: 200, width: 300, height: 200, right: 700, bottom: 400 };
-    const kinds = [];
-    let previousKind = null;
-    const rng = mulberry32(3);
-    let from = { x: 100, y: 100 };
-    for (let step = 1; step <= 4; step += 1) {
-      const seg = planSegment({ rng, bounds, from, step, energy: 'haunt', targetRect: rect, detected: false, previousKind });
-      kinds.push(seg.kind);
-      previousKind = seg.kind;
-      from = seg.to;
+  it('enters from just outside a side and first stops well inside the dashboard', () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const rng = mulberry32(seed);
+      const entry = entryPoint(rng, 1280, 720, 100);
+      expect(entry.x < 0 || entry.x > 1280).toBe(true);
+      expect(entry.y).toBeGreaterThan(0);
+      expect(entry.y).toBeLessThan(720);
+      const stop = enterTarget(rng, bounds, entry.side);
+      expect(stop.x).toBeGreaterThan(1280 * 0.2);
+      expect(stop.x).toBeLessThan(1280 * 0.8);
     }
-    expect(kinds).toEqual(['wander', 'approach', 'orbit', 'wander']);
-    const noTarget = planSegment({ rng, bounds, from, step: 2, energy: 'haunt', targetRect: null, detected: true, previousKind: null });
-    expect(noTarget.kind).toBe('wander');
   });
 
-  it('chaos energy plans shorter segments than haunting', () => {
+  it('flies faster at chaos energy than at the haunting pace', () => {
     const run = (energy) => {
       const rng = mulberry32(9);
-      return Array.from({ length: 20 }, () => planSegment({ rng, bounds, from: { x: 0, y: 0 }, step: 1, energy, targetRect: null, previousKind: null }).duration);
+      return Array.from({ length: 20 }, () => legDuration(rng, energy));
     };
     expect(Math.max(...run('chaos'))).toBeLessThan(Math.min(...run('haunt')));
   });
 
-  it('samples a segment from its start to its end', () => {
-    const seg = { kind: 'wander', from: { x: 0, y: 0 }, to: { x: 100, y: 50 }, duration: 1000, arc: 40 };
-    expect(samplePosition(seg, 0, { bounds })).toEqual({ x: 0, y: 0 });
-    const end = samplePosition(seg, 1, { bounds });
-    expect(end.x).toBeCloseTo(100);
-    expect(end.y).toBeCloseTo(50);
+  it('treats empty and off-screen cards as not visible and judges by the card centre', () => {
+    expect(rectIsVisible({ left: 0, top: 0, width: 0, height: 0 }, 1000, 800)).toBe(false);
+    expect(rectIsVisible({ left: 0, top: 900, width: 100, height: 100 }, 1000, 800)).toBe(false);
+    expect(rectIsVisible({ left: 0, top: -400, width: 100, height: 100 }, 1000, 800)).toBe(false);
+    expect(rectIsVisible({ left: 10, top: 10, width: 100, height: 100 }, 1000, 800)).toBe(true);
+    expect(rectIsVisible({ left: 10, top: 760, width: 100, height: 100 }, 1000, 800)).toBe(false); // centre below the fold
   });
 
-  it('keeps orbit points inside the bounds', () => {
-    const rect = { left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 };
-    for (let a = 0; a < 6.3; a += 0.5) {
-      const p = orbitPoint(rect, a, bounds);
-      expect(p.x).toBeGreaterThanOrEqual(bounds.minX);
-      expect(p.y).toBeGreaterThanOrEqual(bounds.minY);
-    }
+  it('strikes the empty right part of the title block and perches above the card', () => {
+    const sp = strikePoint(card);
+    expect(sp.x).toBeGreaterThan(card.left + card.width * 0.7);
+    expect(sp.y).toBeLessThan(card.top + card.height * 0.5);
+    const perch = perchPoint(card, 100, bounds);
+    expect(perch.y).toBeLessThan(card.top);
+    expect(perch.y).toBeGreaterThanOrEqual(bounds.minY);
+    expect(Math.abs(perch.x - (card.left + card.width / 2))).toBeLessThan(1);
+    const wind = windupPoint(perch, 100, bounds, 1);
+    expect(wind.y).toBeLessThanOrEqual(perch.y);
   });
 
-  it('treats empty and off-screen rects as not visible', () => {
-    expect(rectIsVisible({ left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }, 1000, 800)).toBe(false);
-    expect(rectIsVisible({ left: 0, top: 900, width: 100, height: 100, right: 100, bottom: 1000 }, 1000, 800)).toBe(false);
-    expect(rectIsVisible({ left: 10, top: 10, width: 100, height: 100, right: 110, bottom: 110 }, 1000, 800)).toBe(true);
+  it('never perches under the navigation, even for a card at the top of the screen', () => {
+    const high = { left: 100, top: 10, width: 300, height: 200, right: 400, bottom: 210 };
+    expect(perchPoint(high, 100, bounds).y).toBeGreaterThanOrEqual(bounds.minY);
+  });
+
+  it('hovers smaller and slower as an unresolved threat', () => {
+    const calm = hoverOffset(1000, { threat: true });
+    const busy = hoverOffset(1000, {});
+    expect(Math.abs(calm.x)).toBeLessThanOrEqual(34);
+    expect(Math.abs(calm.y)).toBeLessThanOrEqual(8);
+    expect(Math.abs(busy.x)).toBeLessThanOrEqual(70);
+  });
+
+  it('shakes during the impact and settles to zero', () => {
+    expect(Math.hypot(impactShake(0.1).x, impactShake(0.1).y)).toBeGreaterThan(0);
+    expect(impactShake(1)).toEqual({ x: expect.closeTo(0), y: expect.closeTo(0) });
   });
 });
 
-describe('avoidRects', () => {
-  const card = { left: 100, top: 100, right: 400, bottom: 300, width: 300, height: 200 };
-  it('leaves points outside the widened card alone', () => {
-    expect(avoidRects({ x: 50, y: 50 }, [card], 20)).toEqual({ x: 50, y: 50 });
-  });
-  it('moves a point inside the card to the nearest widened edge', () => {
-    expect(avoidRects({ x: 150, y: 200 }, [card], 20)).toEqual({ x: 80, y: 200 });
-    expect(avoidRects({ x: 250, y: 290 }, [card], 20)).toEqual({ x: 250, y: 320 });
-  });
-  it('never leaves a point inside any card interior', () => {
-    for (let x = 100; x <= 400; x += 25) for (let y = 100; y <= 300; y += 25) {
-      const p = avoidRects({ x, y }, [card], 20);
-      expect(p.x <= 100 || p.x >= 400 || p.y <= 100 || p.y >= 300).toBe(true);
+describe('ghost phases', () => {
+  it('runs enter, roam, windup, dash, impact, retreat, haunt in order', () => {
+    const ctx = { hasTarget: true, attacked: false, legs: ROAM_LEGS_BEFORE_ATTACK };
+    const order = ['enter'];
+    let phase = 'enter';
+    for (let i = 0; i < 6; i += 1) {
+      phase = nextPhase(phase, phase === 'retreat' || phase === 'impact' ? { ...ctx, attacked: true } : ctx);
+      order.push(phase);
     }
+    expect(order).toEqual(['enter', 'roam', 'windup', 'dash', 'impact', 'retreat', 'haunt']);
+  });
+
+  it('keeps roaming until two legs are done, and never attacks without a visible target', () => {
+    expect(nextPhase('roam', { hasTarget: true, attacked: false, legs: 1 })).toBe('roam');
+    expect(nextPhase('roam', { hasTarget: false, attacked: false, legs: 9 })).toBe('roam');
+  });
+
+  it('attacks once only: after the strike a roaming ghost returns to haunting', () => {
+    expect(nextPhase('roam', { hasTarget: true, attacked: true, legs: 9 })).toBe('haunt');
+  });
+
+  it('interpolates a leg from its start to its end', () => {
+    const from = { x: 0, y: 0 };
+    const to = { x: 100, y: 50 };
+    expect(legPosition(from, to, 0, 40)).toEqual({ x: 0, y: 0 });
+    const end = legPosition(from, to, 1, 40);
+    expect(end.x).toBeCloseTo(100);
+    expect(end.y).toBeCloseTo(50);
+    expect(easeInOutCubic(0.5)).toBeCloseTo(0.5);
   });
 });

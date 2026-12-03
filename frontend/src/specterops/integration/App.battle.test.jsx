@@ -66,7 +66,7 @@ async function renderConnected(options) {
   await waitFor(() => expect(FakeES.instances).toHaveLength(1));
   const es = FakeES.instances[0];
   act(() => es.emit('open', {}));
-  await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('inc-1'));
+  await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-tech').textContent).toContain('inc-1'));
   return es;
 }
 
@@ -93,9 +93,17 @@ describe('Poltergeist ghost', () => {
     expect(screen.queryByTestId('so-ghost')).toBeNull();
     send(es, injection(1, 'layout'));
     expect(screen.getByTestId('so-ghost').getAttribute('data-target')).toBe('layout');
-    expect(battleOf('layout')).toBe('haunted');
+    expect(battleOf('layout')).toBe('struck');
     for (const key of ['dataPanel', 'button', 'card']) expect(battleOf(key)).toBeNull();
-    expect(within(cardFor('layout')).getByTestId('so-card-battle').textContent).toBe('Poltergeist is haunting this check');
+    expect(within(cardFor('layout')).getByTestId('so-card-battle').textContent).toBe('Poltergeist strike injected. Waiting for detection.');
+  });
+
+  it('does not play the Reaper plasma strike: the ghost is the only attacker', async () => {
+    const es = await renderConnected();
+    send(es, injection(1, 'button'));
+    expect(screen.getByTestId('so-ghost')).toBeTruthy();
+    expect(screen.queryByTestId('so-reaper')).toBeNull();
+    expect(screen.queryByTestId('so-slash')).toBeNull();
   });
 
   it('emphasises the affected card when detection arrives', async () => {
@@ -104,6 +112,7 @@ describe('Poltergeist ghost', () => {
     expect(cardFor('button').hasAttribute('data-detected')).toBe(false);
     send(es, ev(2, 'detection', { failingComponent: 'button' }, { incidentId: null, component: 'button' }));
     expect(cardFor('button').getAttribute('data-detected')).toBe('true');
+    expect(battleOf('button')).toBe('haunted');
     expect(screen.getByTestId('so-ghost').getAttribute('data-detected')).toBe('true');
   });
 
@@ -139,6 +148,31 @@ describe('golden holy light', () => {
     expect(screen.queryByTestId('so-heal')).toBeNull();
   });
 
+  it('announces the diagnosis with its genuine source, and shows no source label when none is reported', async () => {
+    const es = await renderConnected();
+    send(es, ev(1, 'diagnosis', { status: 'accepted', source: 'rule_based', diagnosis: { rootCause: 'handler removed' } }));
+    expect(screen.getByTestId('so-exorcist-say').textContent).toContain('handler removed');
+    expect(screen.getByTestId('so-exorcist-source').textContent).toBe('source: rule_based');
+    expect(screen.getByRole('log', { name: 'Agent activity' }).textContent).toContain('This came from pre-written repair rules.');
+    cleanup();
+    FakeES.instances = [];
+    const es2 = await renderConnected();
+    send(es2, ev(1, 'diagnosis', { status: 'ok' }));
+    expect(screen.getByTestId('so-exorcist-say').textContent).toContain('Diagnosis recorded.');
+    expect(screen.queryByTestId('so-exorcist-source')).toBeNull();
+  });
+
+  it('shows the Exorcist and a golden beam during repair and keeps them through verification', async () => {
+    const es = await renderConnected();
+    send(es, ev(1, 'repair', {}));
+    expect(screen.getByTestId('so-exorcist')).toBeTruthy();
+    expect(screen.getByTestId('so-beam')).toBeTruthy();
+    send(es, pass(2));
+    expect(screen.getByTestId('so-holy').getAttribute('data-stage')).toBe('verify');
+    expect(screen.getByTestId('so-beam')).toBeTruthy();
+    expect(screen.queryByTestId('so-wash')).toBeNull(); // no salvation wash before recovery
+  });
+
   it('celebrates only after verified recovery, then returns the card to normal', async () => {
     const es = await renderConnected();
     send(es, injection(1, 'button'));
@@ -147,6 +181,7 @@ describe('golden holy light', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     send(es, stateEv(4, 'recovered'));
     expect(screen.getByTestId('so-holy').getAttribute('data-stage')).toBe('recovered');
+    expect(screen.getByTestId('so-wash')).toBeTruthy();
     expect(battleOf('button')).toBe('recovered');
     expect(screen.getByTestId('so-ghost').className).toContain('so-ghost--leaving'); // the ghost leaves once recovery is authoritative
     await act(async () => { await vi.advanceTimersByTimeAsync(CELEBRATION_MS + 50); });
@@ -179,7 +214,10 @@ describe('rollback and escalation', () => {
     send(es, ev(1, 'repair', {}));
     expect(screen.getByTestId('so-holy')).toBeTruthy();
     send(es, ev(2, 'rollback', { snapshotId: 's' }));
-    expect(screen.queryByTestId('so-holy')).toBeNull();
+    // Healing is interrupted: the beam is cut, never a salvation burst.
+    expect(screen.getByTestId('so-holy').getAttribute('data-stage')).toBe('interrupted');
+    expect(screen.getByTestId('so-holy').getAttribute('data-reason')).toBe('rollback');
+    expect(document.querySelector('.so-holy__burst')).toBeNull();
     expect(battleOf('button')).toBe('rollback');
     expect(within(cardFor('button')).getByTestId('so-card-battle').textContent).toContain('Rollback');
   });
@@ -190,7 +228,12 @@ describe('rollback and escalation', () => {
     send(es, ev(2, 'repair', {}));
     send(es, ev(3, 'escalation', { reason: 'attempts exhausted' }));
     send(es, stateEv(4, 'escalated'));
-    expect(screen.queryByTestId('so-holy')).toBeNull();
+    expect(screen.getByTestId('so-holy').getAttribute('data-stage')).toBe('interrupted');
+    expect(screen.getByTestId('so-holy').getAttribute('data-reason')).toBe('escalation');
+    expect(document.querySelector('.so-holy__burst')).toBeNull();
+    // The ghost stays as an unresolved threat. There is no healing or victory effect.
+    expect(screen.getByTestId('so-ghost').getAttribute('data-threat')).toBe('true');
+    expect(screen.getByTestId('so-ghost').className).not.toContain('so-ghost--leaving');
     expect(battleOf('button')).toBe('escalation');
     expect(within(cardFor('button')).getByTestId('so-card-battle').textContent).toContain('Escalated');
   });

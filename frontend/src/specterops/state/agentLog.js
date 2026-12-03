@@ -1,4 +1,7 @@
 import { omittedPayloadBytes } from '../../state/dashboardViews.js';
+// Plain-English wording shared with the Dashboard timeline (eventText.js imports this module back; the cycle
+// is safe because neither module uses the other at load time).
+import { describeTimelineEvent } from '../../components/eventText.js';
 
 /**
  * Agent activity log mapping (Phase 4B.3B). Pure: no React, no I/O, no clock.
@@ -53,7 +56,7 @@ export function actorForEvent(event) {
 export function describeSource(source) {
   const s = str(source);
   if (s === null) return null;
-  return s === 'rule_based' ? 'rule-based fallback' : `source: ${s}`;
+  return s === 'rule_based' ? 'source: rule_based, fallback rules' : `source: ${s}`;
 }
 
 const withSuffix = (text, part) => (part ? `${text} ${part}` : text);
@@ -151,8 +154,15 @@ const SYSTEM_PREFIX = /^\[SYSTEM\]\s*/;
  *   notes      client-side notes: { id, text, afterSeq }. Placed right after the Event with seq afterSeq.
  *   watermark  highest seq treated as history (null = nothing is live yet). Only lines above it are `live`.
  *   limit      keep the newest N lines
- * Returns [{ key, actor, text, seq, type, live, source: 'event' | 'client' }].
+ * Returns [{ key, actor, text, technical, seq, type, live, source: 'event' | 'client' }].
+ * `text` is the plain-English line (eventText.js); `technical` is the original describeEvent() wording,
+ * kept for the pill's expandable Technical details. Client notes have technical = null.
  */
+export function plainLogText(event, { outcomeFor } = {}) {
+  const { title, detail } = describeTimelineEvent(event, { outcomeFor });
+  return detail ? `${title}. ${detail}` : `${title}.`;
+}
+
 export function buildLogLines({ events = [], notes = [], watermark = null, outcomeFor, limit = 50 } = {}) {
   const items = [];
   let order = 0;
@@ -161,7 +171,8 @@ export function buildLogLines({ events = [], notes = [], watermark = null, outco
     items.push({
       pos: e.seq, order: order++,
       line: {
-        key: `e-${e.seq}`, actor: actorForEvent(e), text: describeEvent(e, { outcomeFor }), seq: e.seq,
+        key: `e-${e.seq}`, actor: actorForEvent(e), text: plainLogText(e, { outcomeFor }),
+        technical: describeEvent(e, { outcomeFor }), seq: e.seq,
         type: e.type, live: watermark !== null && e.seq > watermark, source: 'event',
       },
     });
@@ -172,7 +183,7 @@ export function buildLogLines({ events = [], notes = [], watermark = null, outco
     items.push({
       pos: after + 0.5, order: order++,
       line: {
-        key: `n-${n.id ?? order}`, actor: ACTORS.SYSTEM, text: n.text.replace(SYSTEM_PREFIX, ''), seq: null,
+        key: `n-${n.id ?? order}`, actor: ACTORS.SYSTEM, text: n.text.replace(SYSTEM_PREFIX, ''), technical: null, seq: null,
         type: 'client', live: true, source: 'client',
       },
     });

@@ -1,6 +1,15 @@
 /**
- * Pure helpers for the Poltergeist's flight path. No React, no DOM, no clock: everything is a function of its
- * arguments, so a given seed always draws the same flight. Positions are viewport pixels (ghost centre).
+ * Pure helpers for the Poltergeist's flight and attack. No React, no DOM, no clock: everything is a function
+ * of its arguments, so a given seed always draws the same flight. Positions are viewport pixels (ghost centre).
+ *
+ * Phases of one ghost: enter -> roam -> windup -> dash -> impact -> retreat -> haunt.
+ *   enter    flies in from the side of the screen to the middle of the dashboard
+ *   roam     sweeps across the dashboard, with changes of direction and altitude
+ *   windup   pulls back above the target card (only once the card is on screen)
+ *   dash     accelerates into the card
+ *   impact   strikes, shakes, and the strike effects play (the only moment it may cover card content)
+ *   retreat  backs off to its perch above the card
+ *   haunt    hovers around the perch. Calm when the Incident escalated (unresolved threat).
  */
 
 /** Small seeded PRNG (mulberry32). Returns a function giving numbers in [0, 1). */
@@ -18,22 +27,39 @@ export function mulberry32(seed) {
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
+export const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+export const easeInCubic = (t) => t * t * t;
 
-/** Flight bounds inside the viewport: the ghost centre stays this far from every edge. */
-export function flightBounds(width, height, margin = 56) {
-  const w = Math.max(width, margin * 2 + 1);
-  const h = Math.max(height, margin * 2 + 1);
-  return { minX: margin, maxX: w - margin, minY: margin + 24, maxY: h - margin };
+/** Phase lengths in ms. `roam` legs use legDuration(). */
+export const PHASE_MS = Object.freeze({ enter: 1500, windup: 700, dash: 420, impact: 650, retreat: 750 });
+/** The ghost sweeps this many roam legs before it winds up (when its target card is on screen). */
+export const ROAM_LEGS_BEFORE_ATTACK = 2;
+
+/** Ghost body size in px: large enough to read as a character, scaled with the viewport. */
+export function ghostSize(viewportWidth) {
+  return Math.round(clamp(viewportWidth * 0.085, 64, 108));
 }
 
-/** A random point in the bounds at least `minDistance` from `from` (up to 6 tries, then the best try). */
-export function pickWanderPoint(rng, bounds, from, minDistance = 160) {
+/**
+ * Flight bounds: the ghost centre stays inside the viewport and below the navigation.
+ * `top` is the lowest y the navigation covers (0 when it is not at the top of the viewport).
+ */
+export function flightBounds(width, height, size = 64, top = 0) {
+  const half = size / 2;
+  const minY = Math.max(top, 0) + half + 8;
+  return {
+    minX: half + 8,
+    maxX: Math.max(width - half - 8, half + 9),
+    minY,
+    maxY: Math.max(height - half - 70, minY + 1), // leave room for the agent log pill
+  };
+}
+
+/** A random point in the bounds at least `minDistance` from `from` (up to 6 tries, then the farthest try). */
+export function pickWanderPoint(rng, bounds, from, minDistance = 220) {
   let best = null;
   for (let i = 0; i < 6; i += 1) {
-    const p = {
-      x: lerp(bounds.minX, bounds.maxX, rng()),
-      y: lerp(bounds.minY, bounds.maxY, rng()),
-    };
+    const p = { x: lerp(bounds.minX, bounds.maxX, rng()), y: lerp(bounds.minY, bounds.maxY, rng()) };
     const d = Math.hypot(p.x - from.x, p.y - from.y);
     if (best === null || d > best.d) best = { p, d };
     if (d >= minDistance) return p;
@@ -41,106 +67,98 @@ export function pickWanderPoint(rng, bounds, from, minDistance = 160) {
   return best.p;
 }
 
-/** A point just outside the viewport, used for the entrance. */
-export function offscreenPoint(rng, width, height) {
-  const side = rng() < 0.5 ? -1 : 1;
-  return { x: side < 0 ? -80 : width + 80, y: lerp(height * 0.15, height * 0.6, rng()) };
+/** Where the ghost enters: just outside a side of the viewport, at a visible height. */
+export function entryPoint(rng, width, height, size) {
+  const side = rng() < 0.5 ? 'left' : 'right';
+  return { side, x: side === 'left' ? -size : width + size, y: lerp(height * 0.3, height * 0.55, rng()) };
 }
 
-/** Segment length in ms. Chaos energy flies roughly twice as fast as the calm haunting pace. */
-export function segmentDuration(rng, energy) {
-  return energy === 'chaos' ? lerp(1100, 1800, rng()) : lerp(2200, 3400, rng());
+/** The first stop after entering: well inside the dashboard, not at its edge. */
+export function enterTarget(rng, bounds, side) {
+  const span = bounds.maxX - bounds.minX;
+  const frac = side === 'left' ? lerp(0.25, 0.4, rng()) : lerp(0.6, 0.75, rng());
+  return { x: bounds.minX + span * frac, y: lerp(bounds.minY, bounds.maxY, lerp(0.3, 0.6, rng())) };
+}
+
+/** Roam leg length in ms. Chaos energy flies roughly twice as fast as the calm haunting pace. */
+export function legDuration(rng, energy) {
+  return energy === 'chaos' ? lerp(1100, 1700, rng()) : lerp(2200, 3400, rng());
+}
+
+/** True when a rect has size and its centre is inside the viewport (the card can be attacked and seen). */
+export function rectIsVisible(rect, width, height) {
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) return false;
+  const cy = rect.top + rect.height / 2;
+  const cx = rect.left + rect.width / 2;
+  return cy > 0 && cy < height && cx > 0 && cx < width;
 }
 
 /**
- * A point on the ellipse around a target rect, in the same viewport pixels. The ellipse sits just outside the
- * card, and the centre is clamped inside the flight bounds.
+ * Where the ghost strikes: the empty part of the card's title block (right of the title and badge), so the
+ * short overlap covers no value, control or badge text.
  */
-export function orbitPoint(rect, angle, bounds, pad = 34) {
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  const rx = rect.width / 2 + pad;
-  const ry = rect.height / 2 + pad;
+export function strikePoint(rect) {
+  return { x: rect.left + rect.width * 0.8, y: rect.top + rect.height * 0.3 };
+}
+
+/** The perch: above the card's top edge, centred, never under the navigation. */
+export function perchPoint(rect, size, bounds) {
   return {
-    x: clamp(cx + Math.cos(angle) * rx, bounds.minX, bounds.maxX),
-    y: clamp(cy + Math.sin(angle) * ry, bounds.minY, bounds.maxY),
+    x: clamp(rect.left + rect.width / 2, bounds.minX, bounds.maxX),
+    y: clamp(rect.top - size * 0.55, bounds.minY, bounds.maxY),
   };
 }
 
-/** True when a rect has size and overlaps the viewport. */
-export function rectIsVisible(rect, width, height) {
-  return Boolean(rect) && rect.width > 0 && rect.height > 0 &&
-    rect.bottom > 0 && rect.right > 0 && rect.top < height && rect.left < width;
+/** The pull-back point of the windup: up and to the side of the perch. */
+export function windupPoint(perch, size, bounds, side = 1) {
+  return {
+    x: clamp(perch.x + side * size * 1.6, bounds.minX, bounds.maxX),
+    y: clamp(perch.y - size * 0.7, bounds.minY, bounds.maxY),
+  };
+}
+
+/** Slow hover offset around the perch. Threat mode is smaller and slower. */
+export function hoverOffset(now, { threat = false, detected = false } = {}) {
+  const rx = threat ? 34 : 70;
+  const ry = threat ? 8 : 16;
+  const speed = threat ? 0.7 : detected ? 1.4 : 1;
+  return { x: Math.cos((now / 900) * speed) * rx, y: Math.sin((now / 650) * speed) * ry };
+}
+
+/** Shake during the impact hold. Decays to zero over the hold. */
+export function impactShake(u) {
+  const decay = 1 - clamp(u, 0, 1);
+  return { x: Math.sin(u * 60) * 9 * decay, y: Math.cos(u * 47) * 6 * decay };
 }
 
 /**
- * Next flight segment. Kinds: 'wander' (to a free point), 'approach' (to the start of an orbit) and 'orbit'
- * (circle the target). `step` counts segments; the plan is wander, wander, approach, orbit, repeat, and a
- * detected failure moves the approach forward. Without a visible target every segment wanders.
+ * Next phase. `ctx`: { hasTarget (target card on screen), attacked, legs (roam legs finished) }.
+ * Only roam repeats; the attack happens once per ghost and only while the target is on screen.
  */
-export function planSegment({ rng, bounds, from, step, energy, targetRect, detected, previousKind }) {
-  const hasTarget = Boolean(targetRect);
-  let kind = 'wander';
-  if (previousKind === 'approach') kind = 'orbit';
-  else if (hasTarget && ((step % 4 === 2) || (detected && previousKind !== 'orbit' && step % 2 === 0))) kind = 'approach';
-  const duration = segmentDuration(rng, energy);
-  if (kind === 'wander') {
-    return { kind, from, to: pickWanderPoint(rng, bounds, from), duration, arc: lerp(30, 90, rng()) * (rng() < 0.5 ? -1 : 1) };
+export function nextPhase(phase, ctx = {}) {
+  switch (phase) {
+    case 'enter': return 'roam';
+    case 'roam':
+      if (!ctx.hasTarget) return 'roam';
+      if (ctx.attacked) return 'haunt';
+      return (ctx.legs ?? 0) >= ROAM_LEGS_BEFORE_ATTACK ? 'windup' : 'roam';
+    case 'windup': return 'dash';
+    case 'dash': return 'impact';
+    case 'impact': return 'retreat';
+    case 'retreat': return 'haunt';
+    default: return 'haunt';
   }
-  const angle0 = rng() * Math.PI * 2;
-  if (kind === 'approach') {
-    return { kind, from, to: orbitPoint(targetRect, angle0, bounds), duration: duration * 0.8, arc: lerp(20, 60, rng()) * (rng() < 0.5 ? -1 : 1), angle0 };
-  }
-  return { kind, from, to: from, duration: duration * 1.3, arc: 0, angle0: previousAngle(from, targetRect), dir: rng() < 0.5 ? -1 : 1 };
 }
 
-/** Orbit start angle that matches where the approach ended, so the circle continues from the ghost's position. */
-function previousAngle(from, rect) {
-  if (!rect) return 0;
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  return Math.atan2(from.y - cy, from.x - cx);
-}
-
-/** Position at progress u (0..1) of a segment. `rect` is the live target rect for orbits. */
-export function samplePosition(segment, u, { rect = null, bounds } = {}) {
-  const e = easeInOutCubic(clamp(u, 0, 1));
-  if (segment.kind === 'orbit' && rect) {
-    const angle = segment.angle0 + segment.dir * Math.PI * 2 * e;
-    return orbitPoint(rect, angle, bounds);
-  }
-  const x = lerp(segment.from.x, segment.to.x, e);
-  const y = lerp(segment.from.y, segment.to.y, e);
-  if (!segment.arc) return { x, y };
-  // Bow the straight line sideways so the flight curves instead of running in straight lines.
-  const dx = segment.to.x - segment.from.x;
-  const dy = segment.to.y - segment.from.y;
+/** Point on a leg at progress u. `arc` bows the straight line sideways so flights curve. */
+export function legPosition(from, to, u, arc = 0, ease = easeInOutCubic) {
+  const e = ease(clamp(u, 0, 1));
+  const x = lerp(from.x, to.x, e);
+  const y = lerp(from.y, to.y, e);
+  if (!arc) return { x, y };
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
   const len = Math.hypot(dx, dy) || 1;
-  const bow = Math.sin(Math.PI * clamp(u, 0, 1)) * segment.arc;
+  const bow = Math.sin(Math.PI * clamp(u, 0, 1)) * arc;
   return { x: x + (-dy / len) * bow, y: y + (dx / len) * bow };
-}
-
-/**
- * Keeps a point out of the given rects (viewport pixels). A point inside a rect, widened by `inset` on each
- * side, moves to the nearest edge of that widened rect, so the ghost slides along a card instead of crossing
- * its text. Rects are handled one after another; the motion stays continuous because the move is a projection.
- */
-export function avoidRects(point, rects, inset = 0) {
-  let { x, y } = point;
-  for (const r of rects) {
-    const left = r.left - inset;
-    const right = r.right + inset;
-    const top = r.top - inset;
-    const bottom = r.bottom + inset;
-    if (x <= left || x >= right || y <= top || y >= bottom) continue;
-    const gaps = [
-      [x - left, 'l'], [right - x, 'r'], [y - top, 't'], [bottom - y, 'b'],
-    ].sort((a, b) => a[0] - b[0]);
-    const side = gaps[0][1];
-    if (side === 'l') x = left;
-    else if (side === 'r') x = right;
-    else if (side === 't') y = top;
-    else y = bottom;
-  }
-  return { x, y };
 }

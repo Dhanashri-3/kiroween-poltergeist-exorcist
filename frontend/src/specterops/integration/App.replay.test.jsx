@@ -88,13 +88,13 @@ describe('App: history replay after a failed snapshot', () => {
     for (const e of HISTORY) send(es, e); // the backend replays history right after `open`
 
     // Before readiness: no animation, no live log line, no refresh request.
-    expect(screen.queryByTestId('so-reaper')).toBeNull();
+    expect(screen.queryByTestId('so-ghost')).toBeNull();
     expect(screen.queryByTestId('so-heal')).toBeNull();
     expect(liveLines()).toBe(0);
 
     await waitFor(() => expect(count(fetchMock, /^\/events/)).toBe(2), { timeout: 3000 }); // retry at about 1 s
     await act(async () => { await new Promise((r) => setTimeout(r, 600)); }); // longer than the refresh debounce
-    expect(screen.queryByTestId('so-reaper')).toBeNull();
+    expect(screen.queryByTestId('so-ghost')).toBeNull();
     expect(screen.queryByTestId('so-heal')).toBeNull();
     expect(liveLines()).toBe(0);
     expect(count(fetchMock, /^\/health/)).toBe(1); // snapshot only
@@ -104,7 +104,7 @@ describe('App: history replay after a failed snapshot', () => {
 
     // A genuine Event after the boundary (seq 5 > 4) is live.
     send(es, inject(5, 'layout'));
-    expect(screen.getByTestId('so-reaper')).toBeTruthy();
+    expect(screen.getByTestId('so-ghost')).toBeTruthy();
     expect(liveLines()).toBe(1);
     await waitFor(() => expect(count(fetchMock, /^\/health/)).toBe(2)); // live refresh runs again
     expect(openStreams()).toHaveLength(1);
@@ -125,7 +125,7 @@ describe('App: history replay after a failed snapshot', () => {
     expect(logText()).toContain('Client-side: Event history could not be loaded after 4 attempts (events boom (internal_error)). Live effects are paused until it loads.');
 
     send(es, inject(2, 'card')); // genuine but the boundary is unknown: paused, not animated
-    expect(screen.queryByTestId('so-reaper')).toBeNull();
+    expect(screen.queryByTestId('so-ghost')).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(count(fetchMock, /^\/health/)).toBe(1);
 
@@ -135,10 +135,10 @@ describe('App: history replay after a failed snapshot', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(count(fetchMock, /^\/events/)).toBe(5);
     expect(logText()).toContain('Client-side: Event history loaded. Live effects resumed.');
-    expect(screen.queryByTestId('so-reaper')).toBeNull(); // seq 1 and 2 are history (boundary 2)
+    expect(screen.queryByTestId('so-ghost')).toBeNull(); // seq 1 and 2 are history (boundary 2)
 
     send(es, inject(3, 'layout'));
-    expect(screen.getByTestId('so-reaper')).toBeTruthy();
+    expect(screen.getByTestId('so-ghost')).toBeTruthy();
 
     // Another reconnect once ready: no history retry, no new note.
     act(() => { es.readyState = 0; es.emit('error', {}); });
@@ -164,7 +164,7 @@ describe('App: history replay after a failed snapshot', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 1300)); });
     expect(openStreams()).toHaveLength(1);
     send(es, inject(5, 'card'));
-    expect(screen.getByTestId('so-reaper')).toBeTruthy(); // ready, boundary 4
+    expect(screen.getByTestId('so-ghost')).toBeTruthy(); // ready, boundary 4
     expect(logText()).not.toContain('could not be loaded');
   });
 

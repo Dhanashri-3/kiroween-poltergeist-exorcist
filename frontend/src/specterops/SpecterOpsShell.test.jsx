@@ -48,18 +48,24 @@ describe('SpecterOpsShell structure', () => {
   });
 
   it('hides every decorative image from assistive technology', () => {
-    render(<SpecterOpsShell strike={{ targetKey: 'button', token: 1 }} />);
+    render(<SpecterOpsShell />);
     const images = [...document.querySelectorAll('.specterops-shell img')];
-    expect(images.length).toBeGreaterThanOrEqual(6);
+    expect(images.length).toBeGreaterThanOrEqual(5);
     for (const img of images) {
       expect(img.getAttribute('alt')).toBe('');
       expect(img.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(img.getAttribute('decoding')).toBe('async');
     }
     // Large below-the-fold art is lazy-loaded.
-    for (const cls of ['so-skullhand__hand-img', 'so-skullhand__skull-lit', 'so-mesh__crypt', 'so-reaper__img']) {
+    for (const cls of ['so-skullhand__hand-img', 'so-skullhand__skull-lit', 'so-mesh__crypt']) {
       expect(document.querySelector(`.${cls}`).getAttribute('loading'), cls).toBe('lazy');
     }
+  });
+
+  it('retires the Reaper strike from the chaos sequence: a strike renders no reaper (the ghost attacks)', () => {
+    render(<SpecterOpsShell strike={{ targetKey: 'button', token: 1 }} />);
+    expect(screen.queryByTestId('so-reaper')).toBeNull();
+    expect(document.querySelector('.so-reaper__img')).toBeNull();
   });
 
   it('renders no reaper without a genuine strike', () => {

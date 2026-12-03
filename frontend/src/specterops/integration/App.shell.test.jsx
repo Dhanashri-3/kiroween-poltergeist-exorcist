@@ -195,7 +195,9 @@ describe('real data in the shell', () => {
     expect(badge('card')).toBe('NOMINAL');
     expect(badge('dataPanel')).toBe('NOMINAL');
     expect(badge('layout')).toBe('STATUS REPORTED'); // an unrecognised value is shown raw, not as nominal
-    expect(within(cardFor('layout')).getByTestId('so-card-health').textContent).toBe('failing');
+    // The unrecognised value is not guessed: plain "Status unclear", with the raw value in Technical details.
+    expect(within(cardFor('layout')).getByTestId('so-card-health').textContent).toBe('Status unclear');
+    expect(within(cardFor('layout')).getByTestId('so-card-tech').textContent).toContain('failing');
   });
 
   it('shows the cards as unavailable when health cannot be loaded', async () => {
@@ -209,7 +211,7 @@ describe('real data in the shell', () => {
     const appIncident = { ...INCIDENT, incidentId: 'inc-app', component: 'app' };
     installFetch({ incidents: [INCIDENT, appIncident] });
     render(<App />);
-    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('inc-1'));
+    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-tech').textContent).toContain('inc-1'));
     expect(screen.getAllByTestId('so-applevel-item').map((el) => el.textContent)).toEqual([expect.stringContaining('inc-app')]);
     for (const key of ['dataPanel', 'card', 'layout']) {
       expect(within(cardFor(key)).getByTestId('so-card-incident').textContent).toBe('None');
@@ -220,7 +222,7 @@ describe('real data in the shell', () => {
 describe('verified recovery only', () => {
   it('does not treat a passing verification alone as recovery', async () => {
     const { es } = await renderConnected({ incidents: [INCIDENT] });
-    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('inc-1'));
+    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-tech').textContent).toContain('inc-1'));
     send(es, ev(10, 'verification', { incidentId: 'inc-1', verificationId: 'v-1', overall: 'pass', checks: [{ outcome: 'pass' }] }));
     expect(badge('button')).not.toBe('PATCHED // VERIFIED');
     expect(screen.queryByTestId('so-heal')).toBeNull();
@@ -228,17 +230,17 @@ describe('verified recovery only', () => {
 
   it('does not treat a recovered state without a passing verification as recovery', async () => {
     const { es } = await renderConnected({ incidents: [INCIDENT] });
-    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('inc-1'));
+    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-tech').textContent).toContain('inc-1'));
     send(es, stateEv(11, 'recovered'));
     expect(badge('button')).not.toBe('PATCHED // VERIFIED'); // state claim without a passing verification
     expect(screen.queryByTestId('so-heal')).toBeNull();
     expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('Recovery claimed, not verified');
-    expect(screen.getByRole('log', { name: 'Agent activity' }).textContent).toContain('state: recovered. Not verified.');
+    expect(screen.getByRole('log', { name: 'Agent activity' }).textContent).toContain('Marked as restored (not verified).');
   });
 
   it('shows PATCHED // VERIFIED and one heal pulse once state is recovered and a passing verification exists', async () => {
     const { es } = await renderConnected({ incidents: [INCIDENT] });
-    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('inc-1'));
+    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-tech').textContent).toContain('inc-1'));
     send(es, ev(10, 'verification', { incidentId: 'inc-1', verificationId: 'v-1', overall: 'pass', checks: [{ outcome: 'pass' }] }));
     send(es, stateEv(11, 'recovered'));
     expect(badge('button')).toBe('PATCHED // VERIFIED');
@@ -247,7 +249,7 @@ describe('verified recovery only', () => {
 
   it('does not show recovery for rolled_back or escalated', async () => {
     const { es } = await renderConnected({ incidents: [INCIDENT] });
-    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('inc-1'));
+    await waitFor(() => expect(within(cardFor('button')).getByTestId('so-card-tech').textContent).toContain('inc-1'));
     send(es, stateEv(10, 'rolled_back'));
     expect(badge('button')).toBe('INCIDENT OPEN');
     send(es, stateEv(11, 'escalated'));
@@ -272,23 +274,25 @@ describe('history versus live Events', () => {
     expect(lines.some((l) => l.className.includes('so-log__line--live'))).toBe(false);
   });
 
-  it('strikes the card named by a live payload.targetComponent', async () => {
+  it('sends the ghost at the card named by a live payload.targetComponent (the Reaper strike is retired)', async () => {
     const { es } = await renderConnected({ events: history });
     await waitFor(() => expect(screen.getAllByTestId('event-row')).toHaveLength(2));
     send(es, ev(3, 'chaos.injection', { scenarioId: 's2', targetComponent: 'layout' }, { incidentId: null, component: 'scenario-engine' }));
-    expect(screen.getByTestId('so-reaper')).toBeTruthy();
-    await waitFor(() => expect(within(cardFor('layout')).getByTestId('so-slash')).toBeTruthy(), { timeout: 3000 });
-    for (const key of ['dataPanel', 'button', 'card']) expect(within(cardFor(key)).queryByTestId('so-slash')).toBeNull();
+    expect(screen.getByTestId('so-ghost').getAttribute('data-target')).toBe('layout');
+    expect(screen.queryByTestId('so-reaper')).toBeNull();
+    expect(screen.queryByTestId('so-slash')).toBeNull();
+    expect(cardFor('layout').getAttribute('data-battle')).toBe('struck');
+    for (const key of ['dataPanel', 'button', 'card']) expect(cardFor(key).hasAttribute('data-battle')).toBe(false);
     const live = screen.getAllByTestId('so-log-line').at(-1);
     expect(live.className).toContain('so-log__line--live');
-    expect(live.textContent).toBe('[POLTERGEIST] Injected scenario s2 into component layout.');
+    expect(live.textContent).toBe('[POLTERGEIST] Controlled failure introduced. The Poltergeist deliberately broke the Page layout on the test website.');
   });
 
   it('does not invent a target from the fake-fixture `target` field', async () => {
     const { es } = await renderConnected();
     send(es, ev(1, 'chaos.injection', { scenarioId: 's1', target: 'testapp/src/Button.jsx' }, { incidentId: null, component: 'poltergeist' }));
     expect(screen.queryByTestId('so-reaper')).toBeNull();
-    expect(screen.getAllByTestId('so-log-line').at(-1).textContent).toBe('[POLTERGEIST] Injected scenario s1.');
+    expect(screen.getAllByTestId('so-log-line').at(-1).textContent).toBe('[POLTERGEIST] Controlled failure introduced. The Poltergeist deliberately broke a part of the test website.');
   });
 });
 

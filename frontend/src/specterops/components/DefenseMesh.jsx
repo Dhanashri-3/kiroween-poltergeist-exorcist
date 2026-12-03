@@ -65,9 +65,16 @@ function measure(inner, lane, card) {
  *   health, incidents   see deriveMeshView
  *   strike, heal        see deriveLiveEffects. null = no effect. The reaper exists only while strike is set.
  *   scene               battle scene for the cinematic labels and outlines (see battleScene.js), or null
+ *   hit                 { key, id } of the card the ghost just struck, or null (plays that card's hit effect)
+ *   reaperStrike        default true. false retires the Reaper strike from the chaos sequence.
  *   animateChanges      true once live Events are flowing; damage already present renders in steady state
  */
-export default function DefenseMesh({ health = null, incidents = [], strike = null, heal = null, animateChanges = false, scene = null }) {
+export default function DefenseMesh({
+  health = null, incidents = [], strike: strikeProp = null, heal = null, animateChanges = false, scene = null,
+  hit = null, reaperStrike = true,
+}) {
+  // reaperStrike=false retires the Reaper's plasma strike (the ghost attacks instead); the Reaper component stays.
+  const strike = reaperStrike ? strikeProp : null;
   const reducedMotion = useReducedMotion();
   const view = useMemo(() => deriveMeshView({ health, incidents }), [health, incidents]);
   const innerRef = useRef(null);
@@ -112,15 +119,15 @@ export default function DefenseMesh({ health = null, incidents = [], strike = nu
           <p className="so-mesh__eyebrow">Self Healing</p>
           <h2 id="so-mesh-h" className="so-mesh__title">Defense Mesh</h2>
           <p className="so-mesh__lede">
-            Each card shows one Test_App health check as the backend last reported it, with the newest Incident
-            for that check. Nothing here is estimated.
+            Each card watches one part of the test website. It shows whether that part passed its latest
+            automatic health check and the newest problem found in it. Nothing here is estimated.
           </p>
         </div>
         <div className="so-mesh__field">
           <div className="so-mesh__grid">
             {view.cards.map((card, index) => (
               <MeshCard key={card.key} view={card} mirror={index % 2 === 1} animateChanges={animateChanges}
-                battle={battleForCard(scene, card.key)} slash={firing && target === card.key} heal={healKey === card.key}
+                battle={battleForCard(scene, card.key)} hitToken={hit && hit.key === card.key ? hit.id : 0} slash={firing && target === card.key} heal={healKey === card.key}
                 ref={(el) => { cardRefs.current[card.key] = el; }} />
             ))}
           </div>

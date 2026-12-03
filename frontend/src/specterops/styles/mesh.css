@@ -171,7 +171,17 @@
 .specterops-shell .so-card__facts dd { min-width: 0; margin: 0; text-align: right; overflow-wrap: anywhere; }
 .specterops-shell .so-card code,
 .specterops-shell .so-applevel code { font-family: var(--so-font-mono); font-size: 0.8rem; }
-.specterops-shell .so-card__error { font-family: var(--so-font-mono); font-size: 0.78rem; color: var(--so-danger); }
+.specterops-shell .so-card__error { font-size: 0.8rem; color: var(--so-danger); }
+/* Raw values (check key, reported status, error text, incident ID) stay here, collapsed by default. */
+.specterops-shell .so-card__tech,
+.specterops-shell .so-applevel__tech { margin-top: 0.5rem; font-size: 0.75rem; color: var(--so-ink-muted); }
+.specterops-shell .so-card__tech > summary,
+.specterops-shell .so-applevel__tech > summary { cursor: pointer; width: fit-content; }
+.specterops-shell .so-card__tech dl { display: grid; gap: 0.2rem; margin: 0.35rem 0 0; }
+.specterops-shell .so-card__tech dl > div { display: flex; justify-content: space-between; gap: 0.75rem; }
+.specterops-shell .so-card__tech dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.specterops-shell .so-card--damaged .so-card__tech { position: relative; padding: 0.25rem 0.4rem; margin-inline: -0.4rem; border-radius: 0.35rem; background: rgba(10, 6, 22, 0.62); }
+.specterops-shell .so-applevel__tech { flex-basis: 100%; margin-top: 0; }
 
 /* ---- app-level incidents ---------------------------------------------------------------------- */
 .specterops-shell .so-applevel {

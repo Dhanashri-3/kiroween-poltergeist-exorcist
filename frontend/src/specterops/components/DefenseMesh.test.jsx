@@ -68,8 +68,11 @@ describe('DefenseMesh', () => {
     const items = screen.getAllByTestId('so-applevel-item');
     expect(items).toHaveLength(1);
     expect(items[0].textContent).toContain('inc-app');
-    expect(items[0].textContent).toContain('Whole Test_App');
-    expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toContain('inc-btn');
+    expect(items[0].textContent).toContain('Whole test website');
+    expect(within(cardFor('button')).getByTestId('so-card-tech').textContent).toContain('inc-btn');
+    expect(within(cardFor('button')).getByTestId('so-card-incident').textContent).toBe('Incident open');
+    expect(within(cardFor('button')).getByTestId('so-card-part').textContent).toBe('Button');
+    expect(within(cardFor('button')).getByTestId('so-card-tech').open).toBe(false);
     for (const key of ['dataPanel', 'card', 'layout']) {
       expect(within(cardFor(key)).getByTestId('so-card-incident').textContent).toBe('None');
     }

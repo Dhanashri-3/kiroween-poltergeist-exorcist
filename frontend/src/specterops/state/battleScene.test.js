@@ -19,12 +19,12 @@ describe('deriveBattleScene: history and gating', () => {
 
 describe('deriveBattleScene: ghost', () => {
   it('starts at a live chaos.injection with the payload target', () => {
-    expect(scene([inj(1, 'layout')]).ghost).toEqual({ targetKey: 'layout', token: 1, detected: false });
+    expect(scene([inj(1, 'layout')]).ghost).toEqual({ targetKey: 'layout', token: 1, detected: false, threat: false });
   });
 
   it('flies without a target when the payload names no Defense Mesh key', () => {
     const s = scene([ev(1, 'chaos.injection', { scenarioId: 's1', target: 'testapp/src/Button.jsx' }, { incidentId: null })]);
-    expect(s.ghost).toEqual({ targetKey: null, token: 1, detected: false });
+    expect(s.ghost).toEqual({ targetKey: null, token: 1, detected: false, threat: false });
   });
 
   it('marks detection for its own check only, and never creates a ghost by itself', () => {
@@ -34,12 +34,12 @@ describe('deriveBattleScene: ghost', () => {
     expect(scene([detect(2, 'button')]).ghost).toBeNull();
   });
 
-  it('ends at reset, at cleared for its check, and at a terminal state of its component', () => {
+  it('ends at reset, at cleared for its check, and when recovery is authoritative', () => {
     expect(scene([inj(1), ev(2, 'reset', {}, { incidentId: null })]).ghost).toBeNull();
     expect(scene([inj(1), ev(2, 'cleared', { check: 'button' }, { incidentId: null })]).ghost).toBeNull();
     expect(scene([inj(1), ev(2, 'cleared', { check: 'card' }, { incidentId: null })]).ghost).not.toBeNull();
-    expect(scene([inj(1), stateEv(2, 'escalated')], { outcome: 'escalated' }).ghost).toBeNull();
-    expect(scene([inj(1, 'layout'), stateEv(2, 'escalated')], { outcome: 'escalated' }).ghost).not.toBeNull();
+    expect(scene([inj(1), stateEv(2, 'recovered')], { outcome: 'recovered' }).ghost).toBeNull();
+    expect(scene([inj(1, 'layout'), stateEv(2, 'recovered')], { outcome: 'recovered' }).ghost).not.toBeNull();
   });
 });
 
@@ -89,10 +89,10 @@ describe('deriveBattleScene: rollback and escalation', () => {
     expect(s.holy.stage).toBe('repair');
   });
 
-  it('escalation stops the holy light, ends the ghost and keeps its warning', () => {
+  it('escalation stops the holy light, keeps the ghost as an unresolved threat and keeps its warning', () => {
     const s = scene([inj(1), ev(2, 'repair', {}), ev(3, 'escalation', { reason: 'x' }), stateEv(4, 'escalated')], { outcome: 'escalated' });
     expect(s.holy).toBeNull();
-    expect(s.ghost).toBeNull();
+    expect(s.ghost).toEqual({ targetKey: 'button', token: 1, detected: true, threat: true });
     expect(s.warning).toMatchObject({ kind: 'escalation', targetKey: 'button', token: 3 });
   });
 
@@ -107,13 +107,14 @@ describe('battleForCard', () => {
     const s = { ghost: { targetKey: 'button', token: 1, detected: true }, holy: { targetKey: 'button', stage: 'repair', token: 2 }, warning: null };
     expect(battleForCard(s, 'button')).toEqual({ kind: 'healing', emphasized: false });
     expect(battleForCard({ ...s, holy: null }, 'button')).toEqual({ kind: 'haunted', emphasized: true });
+    expect(battleForCard({ ...s, holy: null, ghost: { ...s.ghost, detected: false } }, 'button')).toEqual({ kind: 'struck', emphasized: false });
     expect(battleForCard({ ...s, warning: { kind: 'rollback', targetKey: 'button', token: 3 } }, 'button').kind).toBe('rollback');
     expect(battleForCard(s, 'card')).toBeNull();
     expect(battleForCard(null, 'button')).toBeNull();
   });
 
   it('has a label for every kind it can return', () => {
-    for (const kind of ['haunted', 'scanning', 'healing', 'verifying', 'recovered', 'rollback', 'escalation']) {
+    for (const kind of ['struck', 'haunted', 'scanning', 'healing', 'verifying', 'recovered', 'rollback', 'escalation']) {
       expect(BATTLE_LABELS[kind]).toBeTruthy();
     }
   });
@@ -122,5 +123,28 @@ describe('battleForCard', () => {
     const labels = Object.entries(BATTLE_LABELS).filter(([, text]) => /recover/i.test(text)).map(([kind]) => kind);
     expect(labels).toEqual(['verifying', 'recovered']);
     expect(BATTLE_LABELS.verifying).toMatch(/waiting for recovery/i);
+  });
+});
+
+describe('deriveBattleScene: Exorcist announcement', () => {
+  const diag = (payload) => scene([ev(1, 'diagnosis', payload)]).holy.say;
+
+  it('copies the diagnosis root cause and the reported source, and nothing else', () => {
+    expect(diag({ status: 'accepted', source: 'rule_based', diagnosis: { rootCause: 'handler removed' } }))
+      .toEqual({ text: 'handler removed', source: 'rule_based' });
+  });
+
+  it('has no source label when the payload reports none, and a plain text when there is no root cause', () => {
+    expect(diag({ status: 'ok' })).toEqual({ text: 'Diagnosis recorded.', source: null });
+  });
+
+  it('keeps the announcement through the repair stage of the same Incident', () => {
+    const s = scene([ev(1, 'diagnosis', { source: 'rule_based', diagnosis: { rootCause: 'x' } }), ev(2, 'repair', {})]);
+    expect(s.holy.stage).toBe('repair');
+    expect(s.holy.say).toEqual({ text: 'x', source: 'rule_based' });
+  });
+
+  it('shortens a very long root cause', () => {
+    expect(diag({ diagnosis: { rootCause: 'y'.repeat(400) } }).text.length).toBe(160);
   });
 });

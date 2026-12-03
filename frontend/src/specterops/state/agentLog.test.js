@@ -54,9 +54,9 @@ describe('describeEvent', () => {
 
   it('describes a rule-based diagnosis without claiming AI reasoning', () => {
     const text = describeEvent(ev(1, 'diagnosis', { status: 'accepted', source: 'rule_based', diagnosis: { rootCause: 'handler removed' } }));
-    expect(text).toBe('Diagnosis accepted (rule-based fallback). Root cause: handler removed');
+    expect(text).toBe('Diagnosis accepted (source: rule_based, fallback rules). Root cause: handler removed');
     expect(text).not.toMatch(/\bAI\b/);
-    expect(describeSource('rule_based')).toBe('rule-based fallback');
+    expect(describeSource('rule_based')).toBe('source: rule_based, fallback rules');
     expect(describeSource(undefined)).toBeNull();
   });
 
@@ -77,7 +77,7 @@ describe('describeEvent', () => {
       .toBe('Recovery confirmed: verification v-1, 3 healthy checks.');
     expect(describeEvent(ev(2, 'recovery', {}))).toBe('Recovery confirmed.');
     expect(describeEvent(ev(3, 'plan', { plan: { actionType: 'replace_text', targetFile: 'a.jsx' }, source: 'rule_based', rejected: false })))
-      .toBe('Repair plan proposed: replace_text on a.jsx (rule-based fallback).');
+      .toBe('Repair plan proposed: replace_text on a.jsx (source: rule_based, fallback rules).');
     expect(describeEvent(ev(4, 'plan', { rejected: true }))).toBe('Repair plan rejected by validation.');
     expect(describeEvent(ev(5, 'verification', { ref: 'blob-1', bytes: 9000 }))).toBe('verification event recorded (payload omitted).');
   });
@@ -97,6 +97,18 @@ describe('buildLogLines', () => {
     const lines = buildLogLines({ events });
     expect(lines.map((l) => [l.seq, l.actor])).toEqual([[1, 'POLTERGEIST'], [2, 'SYSTEM'], [5, 'EXORCIST']]);
     expect(lines.every((l) => l.source === 'event')).toBe(true);
+  });
+
+  it('shows plain-English text and keeps the original wording as technical detail', () => {
+    const lines = buildLogLines({ events: [
+      ev(1, 'chaos.injection', { scenarioId: 's-1', targetComponent: 'button' }),
+      ev(2, 'incident.state', { to: 'recovered' }),
+    ], outcomeFor: () => 'unverified_recovery_claim' });
+    expect(lines[0].text).toBe('Controlled failure introduced. The Poltergeist deliberately broke the Button on the test website.');
+    expect(lines[0].technical).toBe('Injected scenario s-1 into component button.');
+    expect(lines[1].text).toBe('Marked as restored (not verified). No passing repair check was recorded, so this is not counted as restored.');
+    expect(lines[1].technical).toBe('Incident inc-1 state: recovered. Not verified.');
+    expect(lines.map((l) => l.text).join(' ')).not.toMatch(/inc-1|s-1|incident\.state|\bAI\b/);
   });
 
   it('flags only Events above the watermark as live', () => {

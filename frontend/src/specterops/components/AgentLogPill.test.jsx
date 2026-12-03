@@ -61,6 +61,15 @@ describe('AgentLogPill', () => {
     expect(screen.getByRole('log').tabIndex).toBe(0); // expanded history is keyboard scrollable
   });
 
+  it('offers collapsed Technical details per line only when expanded', () => {
+    const { rerender } = render(<AgentLogPill lines={buildLogLines({ events: events.slice(0, 1) })} />);
+    expect(document.querySelector('.so-log__tech')).toBeNull(); // the one-line collapsed view stays short
+    rerender(<AgentLogPill defaultOpen key="open" lines={buildLogLines({ events: events.slice(0, 1) })} />);
+    const tech = document.querySelector('.so-log__tech');
+    expect(tech.open).toBe(false);
+    expect(tech.textContent).toContain(events[0].type);
+  });
+
   it('does not reuse Dashboard event-row test ids', () => {
     render(<AgentLogPill defaultOpen lines={buildLogLines({ events })} />);
     expect(document.querySelectorAll('[data-testid="event-row"]')).toHaveLength(0);

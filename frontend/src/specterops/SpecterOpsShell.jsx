@@ -62,6 +62,9 @@ export default function SpecterOpsShell({
   usePointerParallax({ targetRef: rootRef }); // moon and wordmark drift
   const heroVisible = useVisibility(stageRef, CATCH_THRESHOLD);
   const battle = useBattleDisplay(scene, reducedMotion);
+  // The ghost's strike: { key, id } of the card it hit. The Reaper's plasma strike is retired from the chaos
+  // sequence (reaperStrike={false} below): the ghost is the attacker. The Reaper component itself is unchanged.
+  const [hit, setHit] = useState(null);
 
   const nav = (
     <FloatingNav theme={theme} onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
@@ -73,11 +76,12 @@ export default function SpecterOpsShell({
       data-testid="specterops-shell">
       <SkipLink />
       <HauntedStage ref={stageRef} nav={nav} caught={heroVisible === false} />
-      <DefenseMesh health={health} incidents={incidents} strike={strike} heal={heal} scene={battle} animateChanges={animateChanges} />
+      <DefenseMesh health={health} incidents={incidents} strike={strike} heal={heal} scene={battle} hit={hit}
+        reaperStrike={false} animateChanges={animateChanges} />
       <div id="so-dashboard" className="so-dashboard-frame" tabIndex={-1}>
         {children}
       </div>
-      <BattleOverlay scene={battle} rootRef={rootRef} reducedMotion={reducedMotion} />
+      <BattleOverlay scene={battle} rootRef={rootRef} reducedMotion={reducedMotion} onHit={setHit} />
       <AgentLogPill lines={logLines} />
     </div>
   );

@@ -24,7 +24,14 @@ export default function Dashboard({ state, connection, onStartChaos, onReset }) 
   const ids = selectIncidentIds(state);
   const currentId = selectCurrentIncidentId(state);
   const shownId = selectedId !== null && ids.includes(selectedId) ? selectedId : currentId;
-  const items = ids.map((incidentId) => ({ incidentId, outcome: selectIncidentOutcome(state, incidentId) }));
+  const outcomeFor = (incidentId) => selectIncidentOutcome(state, incidentId);
+  // Display-only fields: the recorded component and detection time (API record, else the first Event's ts).
+  const items = ids.map((incidentId) => ({
+    incidentId,
+    outcome: outcomeFor(incidentId),
+    component: state.apiIncidents[incidentId]?.component ?? null,
+    detectedAt: state.apiIncidents[incidentId]?.detectedAt ?? selectIncidentEvents(state, incidentId)[0]?.ts ?? null,
+  }));
 
   const loading = connection.status === 'connecting' && health === null && timeline.length === 0 &&
     ids.length === 0 && state.scenarios.length === 0;
@@ -38,12 +45,12 @@ export default function Dashboard({ state, connection, onStartChaos, onReset }) 
       {loading ? <p role="status" data-testid="loading">Loading dashboard data…</p> : null}
       <div className="dashboard__grid">
         <HealthPanel health={health}
-          idleNote={shownId === null ? 'Idle: no incident. Showing the latest known health.' : null} />
+          idleNote={shownId === null ? 'No problem is open right now. This is the latest health report.' : null} />
         <ScenarioControls scenarios={state.scenarios} onStartChaos={onStartChaos} onReset={onReset} />
         {shownId === null ? (
           <section className="panel dashboard__wide" aria-labelledby="idle-h" data-testid="idle">
-            <h2 id="idle-h">Idle</h2>
-            <p>No incident exists.</p>
+            <h2 id="idle-h">All quiet</h2>
+            <p>No problem has been found yet. Start chaos to watch the Poltergeist break a part of the test website.</p>
           </section>
         ) : (
           <div className="dashboard__wide" data-testid="incident-area">
@@ -60,7 +67,7 @@ export default function Dashboard({ state, connection, onStartChaos, onReset }) 
           </div>
         )}
         <IncidentList items={items} selectedId={shownId} currentId={currentId} onSelect={setSelectedId} />
-        <Timeline events={timeline} />
+        <Timeline events={timeline} outcomeFor={outcomeFor} />
       </div>
     </main>
   );

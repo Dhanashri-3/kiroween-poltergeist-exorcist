@@ -1,11 +1,12 @@
 /*
- * Cinematic battle: the flying Poltergeist ghost, the Exorcist's golden holy light, and the static card
- * labels and outlines that stand in for both under reduced motion.
+ * Cinematic battle: the Poltergeist ghost that flies in and strikes a card, the Exorcist who descends with a
+ * golden beam, the salvation burst, the off-screen chip, and the static card labels and outlines that stand in
+ * for all of it under reduced motion.
  *
  * Everything here is decorative except the card label (.so-card__battle), which is real text. The overlay
  * (.so-battle) is fixed, click-through, aria-hidden and sits under the nav (45) and the log pill (44).
- * Animations use transform and opacity only, apart from one slow box-shadow pulse on a single card.
- * Under reduced motion the overlay is not rendered at all; the card keeps its outline and label.
+ * Animations use transform and opacity (plus one slow box-shadow pulse on a single card).
+ * Under reduced motion the overlay draws no effects; the card keeps its outline and label.
  */
 .specterops-shell {
   --so-gold: #fbbf24;
@@ -29,13 +30,10 @@
 
 /* ---- Poltergeist ghost ------------------------------------------------------------------------ */
 .specterops-shell .so-ghost {
-  --g: 56px;
+  --g: 84px; /* set from script: 64px to 108px, scaled with the viewport */
   position: absolute;
   inset: 0;
   animation: so-ghost-in 0.7s ease-out both;
-}
-@media (max-width: 639px) {
-  .specterops-shell .so-ghost { --g: 42px; }
 }
 .specterops-shell .so-ghost--leaving { animation: so-ghost-out 0.8s ease-in both; }
 .specterops-shell .so-ghost__fly {
@@ -46,7 +44,7 @@
   height: calc(var(--g) * 1.125);
   margin: calc(var(--g) * -0.56) 0 0 calc(var(--g) * -0.5);
   will-change: transform;
-  transform: translate3d(-200px, -200px, 0); /* off screen until the first frame */
+  transform: translate3d(-300px, -300px, 0); /* off screen until the first frame */
 }
 .specterops-shell .so-ghost__face { position: absolute; inset: 0; transform-origin: 50% 60%; }
 .specterops-shell .so-ghost__svg {
@@ -54,11 +52,11 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.95)) drop-shadow(0 0 16px rgba(168, 85, 247, 0.6));
+  filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.95)) drop-shadow(0 0 22px rgba(168, 85, 247, 0.7));
   animation: so-ghost-flicker 3.4s ease-in-out infinite;
 }
 .specterops-shell .so-ghost__eye {
-  filter: drop-shadow(0 0 3px #f5d0fe) drop-shadow(0 0 6px #e879f9);
+  filter: drop-shadow(0 0 3px #f5d0fe) drop-shadow(0 0 7px #e879f9);
   animation: so-ghost-eyes 4.2s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
@@ -67,20 +65,20 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--g) * 3);
-  height: calc(var(--g) * 3);
-  margin: calc(var(--g) * -1.5) 0 0 calc(var(--g) * -1.5);
+  width: calc(var(--g) * 3.2);
+  height: calc(var(--g) * 3.2);
+  margin: calc(var(--g) * -1.6) 0 0 calc(var(--g) * -1.6);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.34) 0%, rgba(126, 34, 206, 0.14) 40%, transparent 68%);
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.38) 0%, rgba(126, 34, 206, 0.16) 40%, transparent 68%);
   animation: so-ghost-aura 2.8s ease-in-out infinite;
 }
 .specterops-shell .so-ghost__puff {
   position: absolute;
   left: 0;
   top: 0;
-  width: calc(var(--g) * 0.42);
-  height: calc(var(--g) * 0.42);
-  margin: calc(var(--g) * -0.21) 0 0 calc(var(--g) * -0.21);
+  width: calc(var(--g) * 0.46);
+  height: calc(var(--g) * 0.46);
+  margin: calc(var(--g) * -0.23) 0 0 calc(var(--g) * -0.23);
   border-radius: 50%;
   background: radial-gradient(circle, rgba(216, 180, 254, 0.8), rgba(168, 85, 247, 0.35) 55%, transparent 72%);
   filter: blur(2px);
@@ -89,8 +87,8 @@
 }
 .specterops-shell .so-ghost__spark {
   position: absolute;
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #f5d0fe;
   box-shadow: 0 0 6px 1px rgba(232, 121, 249, 0.9);
@@ -99,12 +97,205 @@
 .specterops-shell .so-ghost__spark--a { left: 8%; top: 70%; animation: so-ghost-spark 2.2s ease-out infinite; }
 .specterops-shell .so-ghost__spark--b { left: 84%; top: 56%; animation: so-ghost-spark 2.6s ease-out 0.7s infinite; }
 .specterops-shell .so-ghost__spark--c { left: 46%; top: 92%; animation: so-ghost-spark 2.4s ease-out 1.3s infinite; }
-
-/* ---- holy light ------------------------------------------------------------------------------- */
-.specterops-shell .so-holy {
-  position: absolute;
-  border-radius: var(--so-radius-card);
+/* Attack: the eyes blaze and the aura flares while it dashes and strikes. */
+.specterops-shell .so-ghost--attack .so-ghost__eye {
+  fill: #f0abfc;
+  filter: drop-shadow(0 0 5px #f0abfc) drop-shadow(0 0 14px #d946ef);
 }
+.specterops-shell .so-ghost--attack .so-ghost__aura {
+  background: radial-gradient(circle, rgba(217, 70, 239, 0.6) 0%, rgba(168, 85, 247, 0.28) 42%, transparent 70%);
+}
+/* Unresolved threat after escalation: dimmer, slower, restrained. No victory flourish. */
+.specterops-shell .so-ghost--threat .so-ghost__svg { opacity: 0.82; animation-duration: 5.2s; }
+.specterops-shell .so-ghost--threat .so-ghost__aura { animation-duration: 5.2s; opacity: 0.7; }
+.specterops-shell .so-ghost--threat .so-ghost__eye { fill: #fda4af; filter: drop-shadow(0 0 4px #fb7185); }
+.specterops-shell .so-ghost--threat .so-ghost__spark { display: none; }
+
+/* ---- the strike -------------------------------------------------------------------------------- */
+.specterops-shell .so-impact { position: absolute; width: 0; height: 0; }
+.specterops-shell .so-impact__core {
+  position: absolute;
+  left: -100px;
+  top: -100px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(217, 70, 239, 0.7) 28%, rgba(126, 34, 206, 0.32) 55%, transparent 74%);
+  opacity: 0;
+  animation: so-impact-core 0.7s ease-out both;
+}
+.specterops-shell .so-impact__ring {
+  position: absolute;
+  left: -50px;
+  top: -50px;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 3px solid rgba(232, 121, 249, 0.95);
+  box-shadow: 0 0 18px rgba(217, 70, 239, 0.8);
+  opacity: 0;
+  animation: so-impact-ring 1s ease-out both;
+}
+.specterops-shell .so-impact__ring--late { animation-delay: 0.16s; border-color: rgba(168, 85, 247, 0.9); }
+.specterops-shell .so-impact__claw { position: absolute; left: -95px; top: -95px; width: 190px; height: 190px; overflow: visible; animation: so-impact-claw 1.1s ease-out both; }
+.specterops-shell .so-impact__slash {
+  fill: none;
+  stroke: #f5d0fe;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 6px #d946ef);
+  animation: so-draw 0.18s ease-out both;
+}
+.specterops-shell .so-impact__slash--b { animation-delay: 0.07s; }
+.specterops-shell .so-impact__slash--c { animation-delay: 0.14s; }
+.specterops-shell .so-impact__spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fdf4ff, #e879f9 60%, transparent 76%);
+  box-shadow: 0 0 10px 2px rgba(217, 70, 239, 0.85);
+  opacity: 0;
+  animation: so-impact-spark 1.2s var(--d) ease-out both;
+}
+
+/* The card's own reaction: purple flash, glitch bands and cracks that fade, plus a shake and a text glitch. */
+.specterops-shell .so-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: so-hit-fade 2.4s ease-out both;
+}
+.specterops-shell .so-hit::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(217, 70, 239, 0.55), rgba(126, 34, 206, 0.26));
+  animation: so-fade-out 0.55s ease-out both;
+}
+.specterops-shell .so-hit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent 0 7px, rgba(232, 121, 249, 0.2) 7px 9px);
+  animation: so-hit-bands 0.9s steps(6) both;
+}
+.specterops-shell .so-hit .so-crack__glow { stroke-opacity: 0.55; }
+.specterops-shell .so-hit .so-crack__core { stroke-opacity: 0.8; }
+.specterops-shell .so-card--hit-a { animation: so-card-hit-a 0.6s linear; }
+.specterops-shell .so-card--hit-b { animation: so-card-hit-b 0.6s linear; }
+.specterops-shell .so-card--hit-a :is(.so-card__title, .so-card__badge) { animation: so-glitch-a 0.3s steps(4) 3; }
+.specterops-shell .so-card--hit-b :is(.so-card__title, .so-card__badge) { animation: so-glitch-b 0.3s steps(4) 3; }
+
+/* ---- the Exorcist ----------------------------------------------------------------------------- */
+.specterops-shell .so-holy { position: absolute; border-radius: var(--so-radius-card); }
+.specterops-shell .so-exo {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  animation: so-exo-in 1s ease-out both;
+}
+.specterops-shell .so-exo__glow {
+  position: absolute;
+  left: -90px;
+  top: -24px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.5), rgba(245, 158, 11, 0.2) 45%, transparent 70%);
+  animation: so-ghost-aura 3s ease-in-out infinite;
+}
+.specterops-shell .so-exo__svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  overflow: visible;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.95)) drop-shadow(0 0 24px rgba(245, 158, 11, 0.75));
+  animation: so-exo-float 3.4s ease-in-out infinite;
+}
+.specterops-shell .so-exo__halo { animation: so-exo-halo 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.specterops-shell .so-exo__orb { animation: so-exo-halo 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.specterops-shell .so-exo__eye { filter: drop-shadow(0 0 3px #fde68a); }
+
+.specterops-shell .so-exo__beam {
+  position: absolute;
+  left: 50%;
+  width: var(--beam-w);
+  height: var(--beam-len);
+  margin-left: calc(var(--beam-w) / -2);
+  transform-origin: 50% 0;
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, rgba(255, 251, 235, 0.95), rgba(253, 224, 71, 0.7) 25%, rgba(251, 191, 36, 0.4) 70%, rgba(251, 191, 36, 0.16));
+  opacity: 0;
+  transform: scaleX(0.3);
+}
+.specterops-shell .so-holy[data-stage='scan'] .so-exo__beam { opacity: 0.5; animation: so-exo-scan 1.4s ease-in-out infinite; }
+.specterops-shell .so-holy[data-stage='repair'] .so-exo__beam { animation: so-exo-intensify 5.5s ease-out both; }
+.specterops-shell .so-holy[data-stage='verify'] .so-exo__beam { opacity: 0.88; transform: scaleX(0.92); animation: so-exo-steady 3.2s ease-in-out infinite alternate; }
+.specterops-shell .so-holy[data-stage='recovered'] .so-exo__beam { animation: so-exo-flare 2.8s ease-out both; }
+.specterops-shell .so-holy[data-stage='interrupted'] .so-exo__beam { animation: so-exo-cut 0.9s ease-in both; }
+.specterops-shell .so-holy[data-stage='interrupted'] .so-exo { animation: so-exo-out 1.4s ease-in both; }
+.specterops-shell .so-holy[data-reason='rollback'] .so-exo__beam { background: linear-gradient(to bottom, rgba(255, 237, 213, 0.9), rgba(251, 146, 60, 0.55) 40%, rgba(251, 146, 60, 0.15)); }
+.specterops-shell .so-holy[data-reason='escalation'] .so-exo__beam { background: linear-gradient(to bottom, rgba(255, 228, 230, 0.9), rgba(251, 113, 133, 0.55) 40%, rgba(251, 113, 133, 0.15)); }
+.specterops-shell .so-exo__mote {
+  position: absolute;
+  top: 0;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #fffbeb;
+  box-shadow: 0 0 8px 2px rgba(253, 224, 71, 0.9);
+  opacity: 0;
+  animation: so-exo-mote var(--t) var(--d) linear infinite;
+}
+.specterops-shell .so-exo__landing {
+  position: absolute;
+  left: 50%;
+  width: calc(var(--beam-w) * 1.1);
+  height: 36px;
+  margin-left: calc(var(--beam-w) * -0.55);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 251, 235, 0.9), rgba(251, 191, 36, 0.5) 45%, transparent 70%);
+  opacity: 0;
+}
+.specterops-shell .so-holy[data-stage='scan'] .so-exo__landing { opacity: 0.3; }
+.specterops-shell .so-holy[data-stage='repair'] .so-exo__landing { opacity: 0.85; animation: so-holy-steady 1.2s ease-in-out infinite alternate; }
+.specterops-shell .so-holy[data-stage='verify'] .so-exo__landing { opacity: 0.65; }
+.specterops-shell .so-holy[data-stage='recovered'] .so-exo__landing { opacity: 1; animation: so-holy-fade 2.8s ease-out both; }
+
+/* Diagnosis announcement: the Exorcist's words are the diagnosis Event's own text and source. */
+.specterops-shell .so-exo__say {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgba(251, 191, 36, 0.75);
+  border-radius: 0.75rem;
+  background: rgba(28, 18, 4, 0.9);
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.35);
+  color: #fef3c7;
+  font-family: var(--so-font-mono);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  animation: so-exo-in 0.6s ease-out both;
+}
+.specterops-shell .so-exo__say-head { font-weight: 700; letter-spacing: 0.18em; color: #fcd34d; }
+.specterops-shell .so-exo__say-src { color: #fcd34d; opacity: 0.9; font-size: 0.66rem; letter-spacing: 0.06em; }
+
+/* ---- holy light on the card ------------------------------------------------------------------ */
 .specterops-shell .so-holy__aura {
   position: absolute;
   inset: 0;
@@ -146,6 +337,15 @@
   box-shadow: 0 6px 14px rgba(251, 191, 36, 0.4);
   animation: so-holy-scan 1.9s ease-in-out infinite;
 }
+.specterops-shell .so-holy__shine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 35%;
+  background: linear-gradient(105deg, transparent, rgba(255, 251, 235, 0.7), transparent);
+  animation: so-holy-shine 1.3s 0.15s ease-out both;
+}
 
 .specterops-shell .so-holy__particles { position: absolute; inset: 0; }
 .specterops-shell .so-holy__mote {
@@ -172,16 +372,31 @@
 .specterops-shell .so-holy__ring--a { animation: so-holy-ring 2.8s ease-out infinite; }
 .specterops-shell .so-holy__ring--b { animation: so-holy-ring 2.8s ease-out 1.4s infinite; }
 .specterops-shell .so-holy__ring--steady { opacity: 0.6; animation: so-holy-ring-steady 3.2s ease-in-out infinite alternate; }
-.specterops-shell .so-holy__ring--burst { animation: so-holy-ring-burst 1.7s ease-out both; }
-.specterops-shell .so-holy__ring--late { animation-delay: 0.3s; }
+.specterops-shell .so-holy__ring--burst { animation: so-holy-ring-burst 1.9s ease-out both; }
+.specterops-shell .so-holy__ring--late { animation-delay: 0.25s; }
+.specterops-shell .so-holy__ring--later { animation-delay: 0.5s; }
 .specterops-shell .so-holy__burst { position: absolute; inset: 0; }
 .specterops-shell .so-holy__flash {
   position: absolute;
-  inset: -12px;
+  inset: -16px;
   border-radius: var(--so-radius-card);
-  background: radial-gradient(circle at 50% 50%, rgba(255, 251, 235, 0.7), rgba(251, 191, 36, 0.32) 45%, transparent 74%);
+  background: radial-gradient(circle at 50% 50%, rgba(255, 251, 235, 0.8), rgba(251, 191, 36, 0.36) 45%, transparent 74%);
   opacity: 0;
-  animation: so-holy-flash 1.2s ease-out both;
+  animation: so-holy-flash 1.3s ease-out both;
+}
+.specterops-shell .so-holy__rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--w) * 1.7);
+  height: calc(var(--w) * 1.7);
+  margin: calc(var(--w) * -0.85) 0 0 calc(var(--w) * -0.85);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(253, 224, 71, 0.5) 0 5deg, transparent 5deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  opacity: 0;
+  animation: so-holy-rays 2.6s ease-out both;
 }
 .specterops-shell .so-holy__spark {
   position: absolute;
@@ -194,10 +409,57 @@
   background: radial-gradient(circle, #fffbeb, #fcd34d 60%, transparent 76%);
   box-shadow: 0 0 10px 2px rgba(251, 191, 36, 0.85);
   opacity: 0;
-  animation: so-holy-spark 1.6s var(--d) ease-out both;
+  animation: so-holy-spark 1.8s var(--d) ease-out both;
+}
+.specterops-shell .so-holy__cut {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: -2px;
+  height: 4px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: so-holy-cut 1.2s ease-out both;
+}
+.specterops-shell .so-holy__cut--rollback { background: #fdba74; box-shadow: 0 0 22px 5px rgba(251, 146, 60, 0.85); }
+.specterops-shell .so-holy__cut--escalation { background: #fda4af; box-shadow: 0 0 22px 5px rgba(251, 113, 133, 0.85); }
+
+/* Salvation: a soft gold wash over the whole scene, once, never a strobe. */
+.specterops-shell .so-battle__wash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(253, 224, 71, 0.3), rgba(251, 191, 36, 0.12) 45%, transparent 75%);
+  opacity: 0;
+  animation: so-wash 2.4s ease-out both;
 }
 
+/* ---- off-screen chip ---------------------------------------------------------------------------- */
+.specterops-shell .so-battle__chip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2rem);
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgba(192, 132, 252, 0.95);
+  border-radius: 999px;
+  background: rgba(46, 16, 101, 0.92);
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.65);
+  color: #fdf4ff;
+  font-family: var(--so-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  animation: so-chip-pulse 1.8s ease-in-out infinite;
+}
+.specterops-shell .so-battle__chip--up { top: 5.5rem; }
+.specterops-shell .so-battle__chip--down { bottom: 5.25rem; }
+
 /* ---- card outline and label (static: the whole effect under reduced motion) ------------------- */
+.specterops-shell .so-card[data-battle='struck'] {
+  border-color: rgba(216, 180, 254, 0.95);
+  box-shadow: 0 0 26px rgba(168, 85, 247, 0.55);
+}
 .specterops-shell .so-card[data-battle='haunted'] {
   border-color: rgba(216, 180, 254, 0.95);
   box-shadow: 0 0 26px rgba(168, 85, 247, 0.55);
@@ -254,7 +516,7 @@
 .specterops-shell[data-theme='light'] .so-card__battle:is([data-kind='scanning'], [data-kind='healing'], [data-kind='verifying'], [data-kind='recovered']) { color: #92400e; }
 .specterops-shell[data-theme='light'] .so-card__battle[data-kind='rollback'] { color: #9a3412; }
 .specterops-shell[data-theme='light'] .so-card__battle[data-kind='escalation'] { color: #9f1239; }
-.specterops-shell[data-theme='light'] .so-card__battle[data-kind='haunted'] { color: #6b21a8; }
+.specterops-shell[data-theme='light'] .so-card__battle:is([data-kind='haunted'], [data-kind='struck']) { color: #6b21a8; }
 
 /* The old cyan and emerald heal flash becomes golden, so one verified recovery has one colour story. */
 .specterops-shell .so-heal {
@@ -264,7 +526,7 @@
 /* ---- keyframes -------------------------------------------------------------------------------- */
 @keyframes so-ghost-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes so-ghost-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes so-ghost-flicker { 0%, 100% { opacity: 0.88; } 50% { opacity: 1; } }
+@keyframes so-ghost-flicker { 0%, 100% { opacity: 0.9; } 50% { opacity: 1; } }
 @keyframes so-ghost-eyes { 0%, 44%, 50%, 100% { transform: scaleY(1); } 47% { transform: scaleY(0.15); } }
 @keyframes so-ghost-aura { 0%, 100% { transform: scale(0.92); opacity: 0.75; } 50% { transform: scale(1.06); opacity: 1; } }
 @keyframes so-ghost-spark {
@@ -272,12 +534,70 @@
   20% { opacity: 0.9; }
   100% { transform: translate(-6px, -22px) scale(1); opacity: 0; }
 }
+@keyframes so-impact-core { 0% { transform: scale(0.3); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes so-impact-ring { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(3.4); opacity: 0; } }
+@keyframes so-impact-claw { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes so-impact-spark {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--bx), var(--by)) scale(0.2); opacity: 0; }
+}
+@keyframes so-hit-fade { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes so-hit-bands { 0% { transform: translateY(-8px); opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+@keyframes so-card-hit-a {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-5px, 2px); }
+  30% { transform: translate(5px, -3px); }
+  45% { transform: translate(-4px, 3px); }
+  60% { transform: translate(3px, -2px); }
+  80% { transform: translate(-2px, 1px); }
+}
+@keyframes so-card-hit-b {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-5px, 2px); }
+  30% { transform: translate(5px, -3px); }
+  45% { transform: translate(-4px, 3px); }
+  60% { transform: translate(3px, -2px); }
+  80% { transform: translate(-2px, 1px); }
+}
+@keyframes so-exo-in { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: none; } }
+@keyframes so-exo-out {
+  0% { opacity: 1; }
+  20% { opacity: 0.2; }
+  35% { opacity: 0.9; }
+  55% { opacity: 0.15; }
+  100% { opacity: 0; transform: translateY(-14px); }
+}
+@keyframes so-exo-float { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -6px); } }
+@keyframes so-exo-halo { 0%, 100% { opacity: 0.75; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes so-exo-scan { 0%, 100% { opacity: 0.32; } 50% { opacity: 0.62; } }
+@keyframes so-exo-intensify {
+  0% { opacity: 0.4; transform: scaleX(0.5); filter: brightness(1); }
+  100% { opacity: 1; transform: scaleX(1.05); filter: brightness(1.35); }
+}
+@keyframes so-exo-steady { from { opacity: 0.82; } to { opacity: 0.94; } }
+@keyframes so-exo-flare {
+  0% { opacity: 1; transform: scaleX(1.5); filter: brightness(1.8); }
+  35% { opacity: 1; transform: scaleX(1.2); filter: brightness(1.4); }
+  100% { opacity: 0; transform: scaleX(0.9); filter: brightness(1); }
+}
+@keyframes so-exo-cut {
+  0% { opacity: 1; transform: scaleX(0.9) scaleY(1); }
+  30% { opacity: 0.4; transform: scaleX(0.6) scaleY(1); }
+  100% { opacity: 0; transform: scaleX(0.2) scaleY(0); }
+}
+@keyframes so-exo-mote {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 0.9; }
+  100% { transform: translateY(var(--beam-len)); opacity: 0; }
+}
 @keyframes so-holy-rise { from { opacity: 0.4; } to { opacity: 1; } }
 @keyframes so-holy-steady { from { opacity: 0.72; } to { opacity: 0.95; } }
 @keyframes so-holy-celebrate { 0% { opacity: 0.8; } 18% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes so-holy-fade { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes so-holy-beam { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @keyframes so-holy-scan { 0% { transform: translateY(-48px); } 100% { transform: translateY(calc(var(--h) + 4px)); } }
+@keyframes so-holy-shine { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(380%) skewX(-18deg); } }
 @keyframes so-holy-converge {
   0% { transform: translate(calc(var(--ux) * var(--w) + var(--ox)), calc(var(--uy) * var(--h) + var(--oy))) scale(1); opacity: 0; }
   15% { opacity: 1; }
@@ -286,11 +606,22 @@
 }
 @keyframes so-holy-ring { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.14); opacity: 0; } }
 @keyframes so-holy-ring-steady { from { transform: scale(1); } to { transform: scale(1.03); } }
-@keyframes so-holy-ring-burst { 0% { transform: scale(1); opacity: 0.95; } 100% { transform: scale(1.35); opacity: 0; } }
-@keyframes so-holy-flash { 0% { opacity: 0; } 18% { opacity: 0.9; } 100% { opacity: 0; } }
+@keyframes so-holy-ring-burst { 0% { transform: scale(1); opacity: 0.95; } 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes so-holy-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes so-holy-rays {
+  0% { transform: rotate(0deg) scale(0.5); opacity: 0; }
+  14% { opacity: 0.95; }
+  100% { transform: rotate(48deg) scale(1.15); opacity: 0; }
+}
 @keyframes so-holy-spark {
   0% { transform: translate(0, 0) scale(1); opacity: 1; }
   100% { transform: translate(var(--bx), var(--by)) scale(0.2); opacity: 0; }
+}
+@keyframes so-holy-cut { 0% { opacity: 0; transform: scaleX(0.2); } 20% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes so-wash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes so-chip-pulse {
+  0%, 100% { box-shadow: 0 0 14px rgba(168, 85, 247, 0.5); }
+  50% { box-shadow: 0 0 26px rgba(192, 132, 252, 0.9); }
 }
 @keyframes so-card-emphasis {
   0%, 100% { box-shadow: 0 0 28px rgba(192, 132, 252, 0.6), inset 0 0 0 1px rgba(233, 213, 255, 0.4); }
@@ -305,5 +636,8 @@
 @media (prefers-reduced-motion: reduce) {
   .specterops-shell .so-battle,
   .specterops-shell .so-battle * { animation: none !important; transition: none !important; }
-  .specterops-shell .so-card[data-battle] { animation: none !important; }
+  .specterops-shell .so-card[data-battle],
+  .specterops-shell .so-card--hit-a,
+  .specterops-shell .so-card--hit-b,
+  .specterops-shell .so-hit { animation: none !important; }
 }

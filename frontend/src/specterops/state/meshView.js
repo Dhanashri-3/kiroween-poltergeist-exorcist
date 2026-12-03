@@ -55,10 +55,10 @@ function healthFor(health, key) {
     return { state: 'unavailable', status: null, error: null, note: 'No health data yet.' };
   }
   if (health.testApp.reachable === false) {
-    return { state: 'unavailable', status: null, error: null, note: 'Test_App unreachable.' };
+    return { state: 'unavailable', status: null, error: null, note: 'Test website offline.' };
   }
   if (!isObject(health.testApp.components)) {
-    return { state: 'unavailable', status: null, error: null, note: 'Component health not reported.' };
+    return { state: 'unavailable', status: null, error: null, note: 'Health not reported yet.' };
   }
   const { status, error } = normalizeComponentHealth(health.testApp.components, key);
   if (status === null) return { state: 'unavailable', status: null, error: null, note: 'Not reported.' };
@@ -115,8 +115,8 @@ export function deriveMeshView({ health = null, incidents = [] } = {}) {
       component: i.component,
       outcome: i.outcome,
       label: outcomeLabel(i.outcome),
-      scope: i.component === 'app' ? 'Whole Test_App'
-        : i.component ? `Component ${i.component}` : 'Component not reported yet',
+      scope: i.component === 'app' ? 'Whole test website'
+        : i.component ? `The "${i.component}" part` : 'Affected part not reported yet',
     }));
   return { cards, appLevel };
 }

@@ -99,6 +99,23 @@ describe('timeline', () => {
     expect(screen.getByTestId('timeline').getAttribute('aria-live')).toBe('polite');
   });
 
+  it('shows plain-English rows with raw names, ids and payloads only in collapsed details', () => {
+    const events = [
+      ev(1, 'chaos.injection', { targetComponent: 'card' }, { incidentId: null, component: 'scenario-engine' }),
+      ev(2, 'incident.state', { to: 'recovered' }, { incidentId: INC }),
+    ];
+    show(build(events));
+    const rows = within(screen.getByTestId('timeline')).getAllByTestId('event-row');
+    expect(within(rows[0]).getByTestId('event-title').textContent).toBe('Controlled failure introduced');
+    expect(within(rows[1]).getByTestId('event-title').textContent).toBe('Marked as restored (not verified)');
+    expect(rows[1].querySelector('time').getAttribute('dateTime')).toBe(events[1].ts);
+    const tech = within(rows[1]).getByTestId('event-type');
+    expect(tech.textContent).toBe('incident.state');
+    expect(tech.closest('details').open).toBe(false);
+    const head = rows[1].querySelector('.tl-row__title').textContent + rows[1].querySelector('.tl-row__detail').textContent;
+    expect(head).not.toMatch(/incident\.state|inc-1|payload/);
+  });
+
   it('shows an empty state with no events', () => {
     show(build());
     expect(screen.getByTestId('timeline-empty')).toBeTruthy();
@@ -150,7 +167,9 @@ describe('incident outcomes', () => {
   it('unverified recovery claim is clearly not a recovery', () => {
     show(build([stateEv(1, 'recovered')]));
     expect(outcomeOf()).toBe('unverified_recovery_claim');
-    expect(screen.getByTestId('outcome').textContent).toContain('NOT VERIFIED');
+    expect(screen.getByTestId('outcome-label').textContent).toBe('Not verified');
+    expect(screen.getByTestId('outcome').textContent).toContain('It is not counted as restored.');
+    expect(screen.queryByText('Successfully restored')).toBeNull();
     expect(screen.queryByTestId('recovery-verification')).toBeNull();
     expect(screen.queryByText(/Recovered \(verified\)/)).toBeNull();
   });
@@ -199,7 +218,10 @@ describe('past incident selection', () => {
     expect(screen.getByTestId('incident-panel').textContent).toContain('inc-b');
     const badges = screen.getAllByTestId('incident-item').map((n) => [n.textContent, n.getAttribute('data-outcome')]);
     expect(badges.find(([t]) => t.includes('inc-a'))[1]).toBe('escalated');
-    fireEvent.click(screen.getByRole('button', { name: 'inc-a' }));
+    const itemA = screen.getAllByTestId('incident-item').find((n) => n.textContent.includes('inc-a'));
+    expect(within(itemA).getByTestId('incident-outcome-badge').textContent).toBe('Needs attention');
+    expect(within(itemA).getByTestId('incident-item-id').closest('details').open).toBe(false);
+    fireEvent.click(within(itemA).getByTestId('incident-select'));
     expect(screen.getByTestId('incident-panel').textContent).toContain('Past incident');
     const rows = within(screen.getByTestId('incident-events')).getAllByTestId('event-row');
     expect(rows.map((r) => r.getAttribute('data-seq'))).toEqual(['1', '2']);
@@ -210,7 +232,7 @@ describe('past incident selection', () => {
 });
 
 describe('connection and loading states', () => {
-  it.each([['connected', 'Connected'], ['disconnected', 'Disconnected'], ['connecting', 'Connecting'], ['closed', 'Closed']])(
+  it.each([['connected', 'Live updates on'], ['disconnected', 'interrupted, reconnecting'], ['connecting', 'Connecting'], ['closed', 'Live updates stopped']])(
     'shows %s', (status, text) => {
       show(build([], [['health', healthOk]]), { connection: conn(status) });
       const node = screen.getByTestId('connection-status');

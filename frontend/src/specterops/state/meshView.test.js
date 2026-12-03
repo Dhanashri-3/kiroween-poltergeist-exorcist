@@ -38,9 +38,9 @@ describe('deriveMeshView', () => {
 
   it('distinguishes an unreachable Test_App and missing component health', () => {
     const unreachable = deriveMeshView({ health: { status: 'degraded', testApp: { reachable: false, components: null } } });
-    expect(card(unreachable, 'button').health.note).toBe('Test_App unreachable.');
+    expect(card(unreachable, 'button').health.note).toBe('Test website offline.');
     const noComponents = deriveMeshView({ health: { status: 'ok', testApp: { reachable: true, components: null } } });
-    expect(card(noComponents, 'button').health.note).toBe('Component health not reported.');
+    expect(card(noComponents, 'button').health.note).toBe('Health not reported yet.');
   });
 
   it('shows nominal, breached, unknown and unreported checks exactly as reported', () => {
@@ -97,7 +97,7 @@ describe('deriveMeshView', () => {
       ],
     });
     expect(view.appLevel.map((i) => [i.incidentId, i.scope])).toEqual([
-      ['a', 'Whole Test_App'], ['b', 'Component not reported yet'], ['c', 'Component header'],
+      ['a', 'Whole test website'], ['b', 'Affected part not reported yet'], ['c', 'The "header" part'],
     ]);
     expect(view.cards.filter((c) => c.incident).map((c) => c.incident.incidentId)).toEqual(['d']);
   });

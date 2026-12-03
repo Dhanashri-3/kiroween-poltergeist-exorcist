@@ -43,7 +43,8 @@ describe('start chaos', () => {
     fireEvent.click(startBtn());
     const notice = await screen.findByTestId('control-notice');
     expect(notice.textContent).toMatch(/accepted/i);
-    expect(notice.textContent).toMatch(/Waiting for Events/);
+    expect(notice.textContent).toContain('Nothing counts as broken until the timeline shows it.');
+    expect(notice.querySelector('details').open).toBe(false); // the runId stays in Technical details
     expect(notice.textContent).not.toMatch(/started|running|recovered|healthy/i);
   });
 
@@ -51,7 +52,7 @@ describe('start chaos', () => {
     show({ onStartChaos: () => Promise.reject(apiError(409, 'incident_active', 'busy')) });
     fireEvent.click(startBtn());
     const alert = await screen.findByTestId('control-error');
-    expect(alert.textContent).toContain('An Incident is still active; try again when it is terminal');
+    expect(alert.textContent).toContain('A problem is still active and being handled. Try again when it has finished.');
     expect(alert.textContent).toContain('incident_active');
     expect(screen.queryByTestId('control-notice')).toBeNull();
   });
@@ -88,7 +89,8 @@ describe('reset', () => {
     const notice = await screen.findByTestId('control-notice');
     expect(onReset).toHaveBeenCalledTimes(1);
     expect(notice.textContent).toMatch(/accepted/i);
-    expect(notice.textContent).toContain('does not confirm the Test_App is restored or healthy');
+    expect(notice.textContent).toContain('does not yet mean the test website is back to normal');
+    expect(notice.textContent).not.toMatch(/is restored|is healthy/i);
   });
 
   it('409 incident_active and other errors are shown with codes', async () => {
